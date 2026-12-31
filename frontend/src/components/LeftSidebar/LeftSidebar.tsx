@@ -1,5 +1,5 @@
 import LogoutBtn from '../Fields/LogoutBtn';
-import { Compass, Home, MessageCircle, Settings, Sparkles, UserRound, X, type LucideIcon } from 'lucide-react';
+import { Bell, Compass, Home, MessageCircle, Settings, Sparkles, UserRound, X, type LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { AuthUser } from '../../utils/AuthContext';
 
@@ -34,6 +34,12 @@ const navigation: pageNav[] = [
         icon: Compass,
         href: "/explore",
         label: "Explore",
+        badge: ""
+    },
+    {
+        icon: Bell,
+        href: "/notifications",
+        label: "Notifications",
         badge: ""
     },
     {

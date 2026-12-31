@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import Connection from '../model/connection.model.js'
 import { User } from '../model/user.model.js'
+import { notifyUser } from '../utils/notifyUser.js'
 
 const getOrderedPair = (firstId, secondId) => {
     const [userOne, userTwo] = [String(firstId), String(secondId)].sort()
@@ -116,6 +117,12 @@ export const sendConnectionRequest = async (req, res) => {
         }
 
         emitConnectionUpdate(req, connection)
+        await notifyUser(req.app.get('io'), {
+            recipient: target._id,
+            actor: req.user._id,
+            type: 'connection_request',
+            connection: connection._id
+        })
         return res.status(201).json({
             message: 'Connection request sent.',
             connectionId: String(connection._id),
@@ -171,6 +178,14 @@ const respondToRequest = async (req, res, status) => {
         }
 
         emitConnectionUpdate(req, updated)
+        if (status === 'accepted') {
+            await notifyUser(req.app.get('io'), {
+                recipient: connection.requestedBy,
+                actor: req.user._id,
+                type: 'connection_accepted',
+                connection: connection._id
+            })
+        }
         return res.json({
             message: status === 'accepted' ? 'Connection approved.' : 'Connection request declined.',
             status: updated.status

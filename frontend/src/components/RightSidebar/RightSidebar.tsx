@@ -1,4 +1,4 @@
-import { ArrowUpRight, UserCheck, UserPlus, Users, WandSparkles } from "lucide-react"
+import { ArrowUpRight, PanelRightOpen, UserCheck, UserMinus, UserPlus, Users, WandSparkles, X } from "lucide-react"
 import { Link } from "react-router"
 import { isAxiosError } from "axios"
 import { useMemo, useState } from "react"
@@ -34,6 +34,7 @@ const RightSidebar = () => {
     const respondToConnectionRequest = useRespondToConnectionRequest()
     const followUser = useFolollowUnfollow()
     const [connectionError, setConnectionError] = useState('')
+    const [mobileOpen, setMobileOpen] = useState(false)
 
     const connectionByUser = useMemo(() => new Map(
         [
@@ -67,17 +68,49 @@ const RightSidebar = () => {
 
     return (
         <>
-            {/* RIGHT SIDEBAR */}
-            <aside className="space-y-5 xl:sticky xl:top-7 xl:self-start">
+            <button
+                type="button"
+                aria-label="Open feed tools"
+                aria-expanded={mobileOpen}
+                aria-controls="feed-tools-drawer"
+                onClick={() => setMobileOpen(true)}
+                className="fixed bottom-5 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-violet-600 text-white shadow-lg shadow-violet-900/20 transition hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 xl:hidden"
+            >
+                <PanelRightOpen size={20} />
+            </button>
+            {mobileOpen && (
+                <button
+                    type="button"
+                    aria-label="Close feed tools"
+                    onClick={() => setMobileOpen(false)}
+                    className="fixed inset-0 z-40 bg-slate-950/50 xl:hidden"
+                />
+            )}
+            <aside
+                id="feed-tools-drawer"
+                aria-label="Feed tools"
+                className={`fixed inset-y-0 right-0 z-50 flex w-[min(90vw,390px)] flex-col gap-4 overflow-y-auto bg-slate-50 p-4 shadow-2xl transition-transform duration-300 xl:sticky xl:top-7 xl:z-auto xl:w-auto xl:overflow-visible xl:bg-transparent xl:p-0 xl:shadow-none ${mobileOpen ? 'visible translate-x-0' : 'invisible translate-x-full xl:visible xl:translate-x-0'} xl:grid xl:grid-cols-1 xl:gap-5 xl:self-start`}
+            >
+                <div className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3 xl:hidden">
+                    <h2 className="text-sm font-bold text-slate-800">Feed tools</h2>
+                    <button
+                        type="button"
+                        aria-label="Close feed tools"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-white hover:text-slate-800"
+                    >
+                        <X size={19} />
+                    </button>
+                </div>
 
                 {/* DISCOVER PEOPLE */}
-                <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+                <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm xl:col-span-1">
                     <div className="mb-4 flex items-center justify-between">
                         <h3 className="text-sm font-bold">People to discover</h3>
                         <Users size={18} className="text-violet-500" />
                     </div>
 
-                    {UsersData.length > 0 ? UsersData.map((person) => {
+                    {UsersData.length > 0 ? UsersData.map((person, index) => {
                         const connection = connectionByUser.get(person._id)
                         const isFollowing = Boolean(user?._id && person.followers?.includes(user._id))
                         const label = connection?.status === 'accepted'
@@ -89,7 +122,7 @@ const RightSidebar = () => {
                                     : 'Connect'
 
                         return (
-                            <div key={person._id} className="mb-4 rounded-xl border border-slate-100 p-3 last:mb-0">
+                            <div key={person._id} className={`mb-4 rounded-xl border border-slate-100 p-3 last:mb-0 ${index >= 3 ? 'hidden xl:block' : ''}`}>
                                 <div className="flex min-w-0 items-center gap-3">
                                 <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-violet-400 to-indigo-500 text-xs font-bold text-white">
                                     {person.avatar
@@ -108,15 +141,28 @@ const RightSidebar = () => {
                                 <div className="mt-3 grid grid-cols-2 gap-2">
                                     <button
                                         type="button"
+                                        aria-label={isFollowing ? `Unfollow ${person.name}` : `Follow ${person.name}`}
+                                        title={isFollowing ? 'Click to unfollow' : 'Click to follow'}
                                         disabled={followUser.isPending}
                                         onClick={() => follow(person._id)}
-                                        className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[10px] font-semibold transition disabled:opacity-60 ${isFollowing
-                                            ? 'border-violet-200 bg-violet-50 text-violet-700'
-                                            : 'border-slate-200 text-slate-600 hover:border-violet-200 hover:bg-violet-50'
+                                        className={`group inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[10px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-1 disabled:opacity-60 ${isFollowing
+                                            ? 'border-transparent bg-violet-50 text-violet-700 hover:bg-rose-50 hover:text-rose-700'
+                                            : 'border-slate-200 bg-white text-slate-600 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700'
                                             }`}
                                     >
-                                        {isFollowing ? <UserCheck size={13} /> : <UserPlus size={13} />}
-                                        {isFollowing ? 'Following' : 'Follow'}
+                                        {isFollowing ? (
+                                            <>
+                                                <UserCheck size={13} className="group-hover:hidden" />
+                                                <UserMinus size={13} className="hidden group-hover:block" />
+                                                <span className="group-hover:hidden">Following</span>
+                                                <span className="hidden group-hover:inline">Unfollow</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <UserPlus size={13} />
+                                                Follow
+                                            </>
+                                        )}
                                     </button>
                                     {connection?.status === 'pending' && connection.direction === 'incoming' ? (
                                         <button
@@ -153,13 +199,13 @@ const RightSidebar = () => {
                     {connectionsError && <p role="alert" className="mb-3 text-xs text-rose-400">Could not load connection status.</p>}
                     {connectionError && <p role="alert" className="mb-3 text-xs text-rose-400">{connectionError}</p>}
 
-                    <Link to={'/explore'} className="text-xs font-semibold text-violet-600 flex items-center gap-2">
+                    <Link to={'/explore'} onClick={() => setMobileOpen(false)} className="text-xs font-semibold text-violet-600 flex items-center gap-2">
                         Discover more <ArrowUpRight size={15} />
                     </Link>
                 </div>
 
                 {(connections?.incoming.length ?? 0) > 0 && (
-                    <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm" aria-label="Connection requests">
+                    <section className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm xl:col-span-1" aria-label="Connection requests">
                         <h3 className="mb-4 text-sm font-bold text-slate-900">Connection requests</h3>
                         <ul className="space-y-4">
                             {connections?.incoming.map((request) => (
@@ -194,7 +240,9 @@ const RightSidebar = () => {
                     </section>
                 )}
 
-                <FeedCalendar />
+                <div className="xl:col-span-1">
+                    <FeedCalendar />
+                </div>
 
                 {/* NOVA AI CARD */}
                 <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
@@ -223,7 +271,6 @@ const RightSidebar = () => {
                     SocialAI · Made for creators ✦
                 </div>
             </aside>
-
         </>
     )
 }

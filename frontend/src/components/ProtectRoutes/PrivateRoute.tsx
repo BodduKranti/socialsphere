@@ -7,7 +7,14 @@ import RightSidebar from '../RightSidebar/RightSidebar'
 const PrivateRoute = () => {
     const { token, pageloading, isSidebarOpen, setSidebarOpen } = AuthUser()
     const location = useLocation()
-    if (pageloading) return <Loader2 size={20} className=' animate-spin' />
+    if (pageloading) {
+        return (
+            <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-950" role="status" aria-label="Loading SocialAI">
+                <Loader2 size={48} strokeWidth={2.5} className="animate-spin text-violet-400" />
+                <span className="mt-4 text-sm font-medium text-slate-300">Loading your space...</span>
+            </div>
+        )
+    }
     if (!token) {
         return <Navigate to={"/login"} replace />
     }
@@ -21,8 +28,10 @@ const PrivateRoute = () => {
                         <div className={`mx-auto px-4 sm:px-6 xl:px-10 ${location.pathname === '/chat'
                             ? 'h-full min-h-0 w-full max-w-362.5 pt-5 pb-0'
                             : 'max-w-362.5 py-7'}`}>
-                            <div className={`${location.pathname === '/' ? 'grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_260px]' : ''} ${location.pathname === '/chat' ? 'flex h-full min-h-0 flex-col' : ''}`}>
-                                <Outlet />
+                            <div className={`${location.pathname === '/' ? 'flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-6' : ''} ${location.pathname === '/chat' ? 'flex h-full min-h-0 flex-col' : ''}`}>
+                                <div className={`${location.pathname === '/' ? 'order-2 min-w-0 xl:order-none' : ''} ${location.pathname === '/chat' ? 'flex h-full min-h-0 min-w-0 flex-col' : ''}`}>
+                                    <Outlet />
+                                </div>
                                 {
                                     location?.pathname === '/' && <RightSidebar />
                                 }

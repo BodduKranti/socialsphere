@@ -12,6 +12,7 @@ export enum Routes {
     VERIFY_OTP = "/auth/verify-otp",
     CHANGE_PASSWORD = "/auth/change-password",
     USER_FOLLOW_UNFOLLOW = "/auth/",
+    NOTIFICATIONS = "/notifications",
 
     //CHAT
     CHAT_CONVERSATIONS = "/chat/conversations",

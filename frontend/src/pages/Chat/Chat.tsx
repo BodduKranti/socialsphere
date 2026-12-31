@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import {
+    ChevronLeft,
     FileText,
     ImagePlus,
     MessageCircle,
@@ -172,6 +173,7 @@ const Chat = () => {
 
     const [conversationId, setConversationId] = useState<string | null>(null)
     const [activePartner, setActivePartner] = useState<ChatUser | null>(null)
+    const [mobileChatOpen, setMobileChatOpen] = useState(false)
     const [draft, setDraft] = useState('')
     const [files, setFiles] = useState<File[]>([])
     const [chatError, setChatError] = useState('')
@@ -182,7 +184,7 @@ const Chat = () => {
     const [emojiOpen, setEmojiOpen] = useState(false)
     const [fileInputKey, setFileInputKey] = useState(0)
     const fileInputRef = useRef<HTMLInputElement>(null)
-    const messagesEndRef = useRef<HTMLDivElement>(null)
+    const messagesContainerRef = useRef<HTMLDivElement>(null)
 
     const openConversation = useOpenConversation()
     const sendMessage = useSendChatMessage()
@@ -197,7 +199,10 @@ const Chat = () => {
     const messages = messagesQuery.data?.messages ?? []
 
     useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+        const container = messagesContainerRef.current
+        if (container) {
+            container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
+        }
     }, [messages.length, conversationId])
 
     const aiMutation = useMutation({
@@ -217,6 +222,7 @@ const Chat = () => {
         setChatError('')
         setConversationId(id)
         setActivePartner(partner)
+        setMobileChatOpen(true)
         setFiles([])
         setDraft('')
     }
@@ -225,6 +231,7 @@ const Chat = () => {
         setChatError('')
         setConversationId('')
         setActivePartner(partner)
+        setMobileChatOpen(true)
         setFiles([])
         setDraft('')
         openConversation.mutate(partner._id, {
@@ -292,9 +299,9 @@ const Chat = () => {
     const existingConversationIds = new Set(conversations.map((conversation) => conversation.partner._id))
 
     return (
-        <section className="flex min-h-0 w-full flex-1">
-            <div className="grid min-h-0 w-full flex-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm lg:grid-cols-[290px_minmax(0,1fr)] lg:grid-rows-1">
-                <aside className="flex max-h-[34vh] min-h-0 flex-col border-b border-slate-100 lg:max-h-none lg:border-b-0 lg:border-r">
+        <section className="flex h-full min-h-0 w-full flex-1">
+            <div className="grid h-full min-h-0 w-full flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm lg:grid-cols-[290px_minmax(0,1fr)] lg:grid-rows-1">
+                <aside className={`${mobileChatOpen ? 'hidden' : 'flex'} h-full min-h-0 flex-col border-b border-slate-100 lg:flex lg:border-b-0 lg:border-r`}>
                     <div className="border-b border-slate-100 p-5">
                         <div className="flex items-center gap-2">
                             <MessageCircle size={19} className="text-violet-500" />
@@ -368,11 +375,19 @@ const Chat = () => {
                     </div>
                 </aside>
 
-                <main className="flex min-h-0 min-w-0 flex-col">
+                <main className={`${mobileChatOpen ? 'flex' : 'hidden'} h-full min-h-0 min-w-0 flex-col lg:flex`}>
                     {activeChatPartner ? (
                         <>
-                            <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-3 py-3 sm:px-5 sm:py-4">
                                 <div className="flex min-w-0 items-center gap-3">
+                                    <button
+                                        type="button"
+                                        aria-label="Back to conversations"
+                                        onClick={() => setMobileChatOpen(false)}
+                                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-violet-50 hover:text-violet-600 lg:hidden"
+                                    >
+                                        <ChevronLeft size={21} />
+                                    </button>
                                     <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-violet-500 text-sm font-semibold text-white">
                                         {activeChatPartner.avatar
                                             ? <img src={activeChatPartner.avatar} alt="" className="h-full w-full object-cover" />
@@ -387,10 +402,10 @@ const Chat = () => {
                                     type="button"
                                     aria-expanded={aiOpen}
                                     onClick={() => setAiOpen((open) => !open)}
-                                    className="flex items-center gap-2 rounded-xl border border-slate-100 px-3 py-2 text-xs font-semibold text-violet-600 transition hover:bg-violet-50"
+                                    className="flex shrink-0 items-center gap-2 rounded-xl border border-slate-100 px-3 py-2 text-xs font-semibold text-violet-600 transition hover:bg-violet-50"
                                 >
                                     <Sparkles size={15} />
-                                    AI assist
+                                    <span className="hidden sm:inline">AI assist</span>
                                 </button>
                             </header>
 
@@ -434,7 +449,10 @@ const Chat = () => {
                                 </section>
                             )}
 
-                            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto bg-transparent p-4 sm:p-6">
+                            <div
+                                ref={messagesContainerRef}
+                                className="min-h-0 flex-1 touch-pan-y space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain bg-transparent p-4 sm:p-6"
+                            >
                                 {messagesQuery.isLoading ? (
                                     <p className="py-8 text-center text-sm text-slate-500">Loading messages...</p>
                                 ) : messagesQuery.isError ? (
@@ -470,7 +488,6 @@ const Chat = () => {
                                         </div>
                                     </div>
                                 )}
-                                <div ref={messagesEndRef} />
                             </div>
 
                             {files.length > 0 && (

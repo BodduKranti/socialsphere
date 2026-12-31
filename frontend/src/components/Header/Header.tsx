@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 import { AuthUser } from "../../utils/AuthContext"
 import { useLocation } from "react-router"
+import NotificationsBell from "./NotificationsBell"
 
 const pageTitles: Record<string, string> = {
     "/": "Home feed",
@@ -11,6 +12,7 @@ const pageTitles: Record<string, string> = {
     "/ai-studio": "AI Studio",
     "/profile": "Profile",
     "/settings": "Settings",
+    "/notifications": "Notifications",
 }
 
 const Header = () => {
@@ -62,6 +64,7 @@ const Header = () => {
             </div>
 
             <div className="flex items-center gap-5">
+                <NotificationsBell />
                 <span className="hidden sm:flex items-center gap-2 text-xs text-slate-500">
                     <span className="w-2 h-2 rounded-full bg-emerald-400" />
                     Live

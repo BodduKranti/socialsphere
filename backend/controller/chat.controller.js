@@ -5,6 +5,7 @@ import Connection from '../model/connection.model.js'
 import Message from '../model/message.model.js'
 import { User } from '../model/user.model.js'
 import { deleteCloudinaryAsset, uploadFileToCloudinary } from '../utils/Cloudinary.js'
+import { notifyUser } from '../utils/notifyUser.js'
 
 const toId = (value) => String(value)
 
@@ -273,6 +274,15 @@ export const sendMessage = async (req, res) => {
                 conversationId: String(conversation._id),
                 message: message.toObject()
             })
+
+        await notifyUser(io, {
+            recipient: partner._id,
+            actor: req.user._id,
+            type: 'chat_message',
+            conversation: conversation._id,
+            message: message._id,
+            preview: text || (uploadedAttachments.length ? 'Sent an attachment' : '')
+        })
 
         return res.status(201).json({
             conversationId: conversation._id,

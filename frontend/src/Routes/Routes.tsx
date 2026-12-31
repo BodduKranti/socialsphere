@@ -10,6 +10,7 @@ import Explore from "../pages/Explore/Explore";
 import AiStudio from "../pages/Ai-Studio/AiStudio";
 import Profile from "../pages/Profile/Profile";
 import Settings from "../pages/Settings/Settings";
+import Notifications from "../pages/Notifications/Notifications";
 
 export const pageRoutes = createBrowserRouter([
     {
@@ -55,6 +56,10 @@ export const pageRoutes = createBrowserRouter([
             {
                 path: '/settings',
                 element: <Settings />
+            },
+            {
+                path: '/notifications',
+                element: <Notifications />
             }
         ]
     }

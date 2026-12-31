@@ -19,6 +19,7 @@ import postRoutes from './routes/post.route.js'
 import chatRoutes from './routes/chat.routes.js'
 import aiRoutes from './routes/ai.routes.js'
 import connectionRoutes from './routes/connection.routes.js'
+import notificationRoutes from './routes/notification.routes.js'
 import { startScheduledPostPublisher } from './utils/ScheduledPosts.js'
 
 
@@ -26,6 +27,24 @@ dotenv.config({
     quiet: true
 })
 const app = express()
+const allowedOrigins = new Set(
+    (process.env.CLIENT_URL || '')
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+)
+if (process.env.NODE_ENV !== 'production') {
+    allowedOrigins.add('http://localhost:5173')
+    allowedOrigins.add('http://127.0.0.1:5173')
+    allowedOrigins.add('https://frontend-7k4q.vercel.app')
+
+}
+const corsOrigin = (origin, callback) => {
+    if (!origin || allowedOrigins.has(origin)) {
+        return callback(null, true)
+    }
+    return callback(new Error('Origin is not allowed by the backend CORS configuration.'))
+}
 
 app.use('/api', rateLimit({
     windowMs: 60000,
@@ -38,8 +57,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(helmet());
 app.use(cors(
     {
-        // origin: process.env.CLIENT_URL,
-        origin: 'https://frontend-7k4q.vercel.app',
+        origin: corsOrigin,
         methods: ['POST', 'GET', 'PUT', 'DELETE', 'PATCH'],
         allowedHeaders: ["Content-Type", "Authorization"],
         credentials: true
@@ -53,7 +71,7 @@ const server = http.createServer(app)
 // socket
 const io = new Server(server, {
     cors: {
-        origin: process.env.CLIENT_URL,
+        origin: corsOrigin,
         methods: ['POST', 'GET', 'PUT', 'DELETE', 'PATCH'],
         credentials: true
     }
@@ -121,6 +139,7 @@ app.use("/api/post", postRoutes)
 app.use('/api/chat', chatRoutes)
 app.use('/api/ai', aiRoutes)
 app.use('/api/connections', connectionRoutes)
+app.use('/api/notifications', notificationRoutes)
 
 server.listen(PORT, () => {
     console.log(`The social media server running on ${PORT}`)

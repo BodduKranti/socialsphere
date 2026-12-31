@@ -168,6 +168,10 @@ const RealtimeProvider = ({ children }: { children: ReactNode }) => {
             void queryClient.invalidateQueries({ queryKey: ['chat-messages'] })
         })
 
+        socket.on('notification:new', () => {
+            void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+        })
+
         socket.on('chat:message', ({ conversationId, message }: {
             conversationId: string
             message: ChatMessage
