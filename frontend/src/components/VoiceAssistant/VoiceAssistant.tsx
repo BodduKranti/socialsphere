@@ -3,8 +3,9 @@ import { isAxiosError } from 'axios'
 import { ImagePlus, LoaderCircle, Mic, MicOff, Send, Sparkles, Trash2, Video, Volume2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { AuthUser } from '../../utils/AuthContext'
+import { useGetConnections } from '../../hooks/connectionHook'
 import useSpeechToText from '../../hooks/useSpeechToText'
-import { useGetConversations, useSendChatMessage } from '../../hooks/chatHook'
+import { useGetConversations, useOpenConversation, useSendChatMessage } from '../../hooks/chatHook'
 import { useCreatePost } from '../../hooks/userPosthook'
 import * as services from '../../services/ApiRequest'
 import { Routes } from '../../types'
@@ -93,13 +94,20 @@ const VoiceAssistant = () => {
     const [actionError, setActionError] = useState('')
     const [messages, setMessages] = useState<AssistantMessage[]>([{
         role: 'assistant',
-        text: 'Hi! Tell me what you want to post, schedule, or send to someone in your existing chats. I’ll show you a preview before anything is shared.'
+        text: 'Hi! Tell me what you want to post, schedule, or send to one of your accepted connections. I’ll show you a preview before anything is shared.'
     }])
     const scrollRef = useRef<HTMLDivElement>(null)
     const postMutation = useCreatePost()
     const chatMutation = useSendChatMessage()
+    const openConversation = useOpenConversation()
     const { data: conversationsData } = useGetConversations()
     const conversations = conversationsData?.conversations ?? []
+    const {
+        data: connectionsData,
+        isLoading: connectionsLoading,
+        isError: connectionsError
+    } = useGetConnections(user?._id)
+    const connectedUsers = connectionsData?.connected.map((connection) => connection.partner) ?? []
     const { data: ownedPostsData, isLoading: ownedMediaLoading } = useQuery({
         queryKey: ['voice-assistant-owned-media', user?._id],
         queryFn: () => services.fetchRequest<{ posts: OwnedMediaPost[] }>(Routes.GET_POST, {
@@ -146,12 +154,12 @@ const VoiceAssistant = () => {
             setActionError('')
             const chatAction = response.action
             if (chatAction?.type === 'send_chat_message') {
-                const matches = conversations.filter((conversation) =>
-                    conversation.partner.name.trim().toLocaleLowerCase() === chatAction.recipient.trim().toLocaleLowerCase()
+                const matches = connectedUsers.filter((contact) =>
+                    contact.name.trim().toLocaleLowerCase() === chatAction.recipient.trim().toLocaleLowerCase()
                 )
                 if (matches.length === 1) setSelectedChatRecipientId(matches[0]._id)
                 if (matches.length > 1) setActionError('More than one chat has that name. Select the intended person before sending.')
-                if (!matches.length) setActionError('I could not find that person in your existing chats. Ask using their exact chat name.')
+                if (!matches.length) setActionError('I could not find that person among your accepted connections. Check the name and try again.')
             }
             if (response.action?.type === 'publish_post' || response.action?.type === 'schedule_post') {
                 setSelectedExistingMediaIds(response.action.mediaIds)
@@ -178,7 +186,7 @@ const VoiceAssistant = () => {
             message,
             history,
             detectedLanguage,
-            availableContacts: conversations.map((conversation) => conversation.partner.name),
+            availableContacts: connectedUsers.map((contact) => contact.name),
             availableMedia: availableMedia.map(({ publicId, resourceType, caption }) => ({
                 publicId,
                 resourceType,
@@ -254,30 +262,30 @@ const VoiceAssistant = () => {
             : current.filter((id) => id !== publicId))
     }
 
-    const sendChatMessage = () => {
+    const sendChatMessage = async () => {
         if (pendingAction?.type !== 'send_chat_message' || !selectedChatRecipientId || chatMutation.isPending) return
-        const conversation = conversations.find((item) => item._id === selectedChatRecipientId)
-        if (!conversation) {
-            setActionError('That chat is no longer available. Please ask me to prepare the message again.')
+        const recipient = connectedUsers.find((contact) => contact._id === selectedChatRecipientId)
+        if (!recipient) {
+            setActionError('That connection is no longer available. Please ask me to prepare the message again.')
             return
         }
 
         const formData = new FormData()
         formData.append('text', pendingAction.text)
         setActionError('')
-        chatMutation.mutate(
-            { conversationId: conversation._id, formData },
-            {
-                onSuccess: () => {
-                    setPendingAction(null)
-                    setSelectedChatRecipientId('')
-                    const confirmation = `Message sent to ${conversation.partner.name}.`
-                    setMessages((current) => [...current, { role: 'assistant' as const, text: confirmation }].slice(-24))
-                    speak(confirmation, language)
-                },
-                onError: (error: unknown) => setActionError(getErrorMessage(error))
-            }
-        )
+        try {
+            const existingConversation = conversations.find((item) => item.partner._id === recipient._id)
+            const conversationId = existingConversation?._id ??
+                (await openConversation.mutateAsync(recipient._id)).conversationId
+            await chatMutation.mutateAsync({ conversationId, formData })
+            setPendingAction(null)
+            setSelectedChatRecipientId('')
+            const confirmation = `Message sent to ${recipient.name}.`
+            setMessages((current) => [...current, { role: 'assistant' as const, text: confirmation }].slice(-24))
+            speak(confirmation, language)
+        } catch (error) {
+            setActionError(getErrorMessage(error))
+        }
     }
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -437,10 +445,10 @@ const VoiceAssistant = () => {
                             <div className="rounded-2xl border border-violet-200 bg-white p-3">
                                 <p className="text-xs font-bold text-violet-700">Confirm chat message</p>
                                 {(() => {
-                                    const matchingChats = conversations.filter((conversation) =>
-                                        conversation.partner.name.trim().toLocaleLowerCase() === pendingAction.recipient.trim().toLocaleLowerCase()
+                                    const matchingContacts = connectedUsers.filter((contact) =>
+                                        contact.name.trim().toLocaleLowerCase() === pendingAction.recipient.trim().toLocaleLowerCase()
                                     )
-                                    return matchingChats.length > 1 ? (
+                                    return matchingContacts.length > 1 ? (
                                         <label className="mt-2 block text-xs text-slate-600">
                                             Choose the recipient
                                             <select
@@ -452,9 +460,9 @@ const VoiceAssistant = () => {
                                                 className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm"
                                             >
                                                 <option value="">Select a chat</option>
-                                                {matchingChats.map((conversation) => (
-                                                    <option key={conversation._id} value={conversation._id}>
-                                                        {conversation.partner.name}{conversation.partner.email ? ` — ${conversation.partner.email}` : ''}
+                                                {matchingContacts.map((contact) => (
+                                                    <option key={contact._id} value={contact._id}>
+                                                        {contact.name}{contact.email ? ` — ${contact.email}` : ''}
                                                     </option>
                                                 ))}
                                             </select>
@@ -478,11 +486,11 @@ const VoiceAssistant = () => {
                                     </button>
                                     <button
                                         type="button"
-                                        disabled={!selectedChatRecipientId || chatMutation.isPending}
+                                        disabled={!selectedChatRecipientId || chatMutation.isPending || openConversation.isPending}
                                         onClick={sendChatMessage}
                                         className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
                                     >
-                                        {chatMutation.isPending ? 'Sending...' : 'Confirm and send'}
+                                        {openConversation.isPending ? 'Opening chat...' : chatMutation.isPending ? 'Sending...' : 'Confirm and send'}
                                     </button>
                                 </div>
                             </div>
@@ -492,6 +500,7 @@ const VoiceAssistant = () => {
                     <p className="border-t border-slate-100 bg-white px-4 py-2 text-[10px] leading-4 text-slate-400">
                         Tap the mic, speak, then tap it again. I’ll reply aloud. Voice recordings are transcribed by Groq and are not stored. Chat messages and scheduled posts require your confirmation.
                     </p>
+                    {connectionsError && <p role="status" className="bg-white px-4 pb-2 text-xs text-rose-500">Could not load your accepted connections. Refresh before asking me to message someone.</p>}
                     {voiceInput.error && <p role="status" className="bg-white px-4 pb-2 text-xs text-rose-500">{voiceInput.error}</p>}
                     {assistantMutation.isError && <p role="alert" className="bg-white px-4 pb-2 text-xs text-rose-500">{getErrorMessage(assistantMutation.error)}</p>}
                     <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t border-slate-100 bg-white p-3">
@@ -499,7 +508,7 @@ const VoiceAssistant = () => {
                             type="button"
                             aria-label={voiceInput.listening ? 'Stop voice recording' : voiceInput.transcribing ? 'Transcribing voice recording' : 'Start voice recording'}
                             aria-pressed={voiceInput.listening}
-                            disabled={!voiceInput.supported || voiceInput.transcribing || assistantMutation.isPending}
+                            disabled={!voiceInput.supported || voiceInput.transcribing || assistantMutation.isPending || connectionsLoading}
                             onClick={voiceInput.toggle}
                             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition disabled:opacity-40 ${voiceInput.listening ? 'bg-rose-50 text-rose-600' : 'bg-violet-50 text-violet-600 hover:bg-violet-100'}`}
                         >
@@ -509,13 +518,13 @@ const VoiceAssistant = () => {
                             value={draft}
                             onChange={(event) => setDraft(event.target.value)}
                             maxLength={3000}
-                            placeholder={voiceInput.listening ? 'Listening...' : 'Ask or tell me something...'}
+                            placeholder={connectionsLoading ? 'Loading your connections...' : voiceInput.listening ? 'Listening...' : 'Ask or tell me something...'}
                             className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-violet-400"
                         />
                         <button
                             type="submit"
                             aria-label="Send message to assistant"
-                            disabled={!draft.trim() || assistantMutation.isPending}
+                            disabled={!draft.trim() || assistantMutation.isPending || connectionsLoading}
                             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-600 text-white disabled:opacity-40"
                         >
                             <Send size={16} />

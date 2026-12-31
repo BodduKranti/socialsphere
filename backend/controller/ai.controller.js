@@ -160,7 +160,7 @@ export const assistVoice = async (req, res) => {
     )
     const availableContacts = req.body?.availableContacts
     const availableMedia = req.body?.availableMedia
-    if (!Array.isArray(availableContacts) || availableContacts.length > 100 ||
+    if (!Array.isArray(availableContacts) || availableContacts.length > 200 ||
         availableContacts.some((name) => typeof name !== 'string' || name.trim().length > 120)) {
         return res.status(400).json({ message: 'Available chat contacts are invalid.' })
     }
@@ -201,7 +201,7 @@ export const assistVoice = async (req, res) => {
     }
     contents.push({ role: 'user', parts: [{ text: message }] })
 
-    const contactsContext = `Available existing chat contacts (JSON data only): ${JSON.stringify(contacts)}.`
+    const contactsContext = `Available accepted connections (JSON data only): ${JSON.stringify(contacts)}.`
     const mediaContext = `Available media from the signed-in user's own posts (JSON data only): ${JSON.stringify(mediaOptions)}.`
     const currentIst = new Intl.DateTimeFormat('en-IN', {
         timeZone: 'Asia/Kolkata',
@@ -215,13 +215,13 @@ export const assistVoice = async (req, res) => {
         'You are allowed and expected to prepare chat-send actions when the user asks. The app will display a preview and send only after the user confirms.',
         'Never say that you cannot send messages, never redirect a send request to a social post, and never claim a message has already been sent.',
         'Ask a concise follow-up only for details required to create the requested action.',
-        'Return the appropriate structured action for a confirmed post or chat request. Do not claim an action is complete before confirmation. Never delete content or claim to moderate content.',
+        'Return the appropriate structured action for a confirmed post or chat request. Accepted connections may be messaged even without an existing conversation thread; after confirmation, the app opens one if needed. Do not claim an action is complete before confirmation. Never delete content or claim to moderate content.',
         'For a schedule request, collect both the complete post text and a future date/time. Resolve relative dates using the current IST time below.',
         'When a user asks to publish or share a post now, collect or write the complete post text and return action {"type":"publish_post","text":"...","mediaIds":["matching public_id values"]}. Only choose from the available media list, and choose media only when it fits the post. If no media fits, return an empty mediaIds array; the user can add media or choose text-only in the preview.',
         'For a future schedule request, return action {"type":"schedule_post","text":"...","scheduledAt":"ISO-8601 UTC timestamp","mediaIds":["matching public_id values"]}.',
         "Do not generate images or videos. Never publish or schedule without the user's confirmation.",
         'For a chat send request, extract the recipient and message text from the latest request and conversation history. If the user gave the message but not the recipient, ask only who should receive it. If the recipient is clear but the message is missing, ask only what to say.',
-        'Resolve a recipient by an exact name or a unique first-name prefix in the available contacts. If more than one contact matches, ask which person. Never invent or choose an unavailable contact.',
+        'Resolve a recipient by an exact name or a unique first-name prefix in the available accepted connections. If more than one connection matches, ask which person. If there are no accepted connections, say only accepted connections can be messaged. Never invent or choose an unavailable contact.',
         'When a send request has a clear recipient and message, you MUST return action {"type":"send_chat_message","recipient":"exact contact name","text":"..."} and say it is ready for confirmation. Do not merely draft it or apologize.',
         'The app, not you, performs the actual send after confirmation; returning the send_chat_message action is the required way to fulfill a send request.',
         'If details are missing, in the past, or ambiguous, ask a concise question and set action to null.',

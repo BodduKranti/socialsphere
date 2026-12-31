@@ -78,11 +78,8 @@ export const getPosts = async (
 ): Promise<PostsResponse> => {
 
     const response = await services.fetchRequest<PostsResponse>(Routes.GET_POST, {
-        params: {
-            page,
-            limit
-        },
-        withCredentials: true
+        page,
+        limit
     })
 
     return response
