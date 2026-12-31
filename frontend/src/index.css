@@ -1,0 +1,236 @@
+@import "tailwindcss";
+
+.app-theme {
+  --app-bg: color-mix(in srgb, #0b1220 88%, var(--app-accent) 12%);
+  --app-surface: color-mix(in srgb, #121c2e 90%, var(--app-accent) 10%);
+  --app-surface-muted: color-mix(in srgb, #17243a 82%, var(--app-accent) 18%);
+  --app-border: color-mix(in srgb, #283750 72%, var(--app-accent) 28%);
+  --app-text: color-mix(in srgb, #edf2fa 94%, var(--app-accent) 6%);
+  --app-muted: color-mix(in srgb, #99a8bd 90%, var(--app-accent) 10%);
+  --app-accent: #a78bfa;
+  --app-accent-strong: color-mix(in srgb, var(--app-accent), #111827 38%);
+  --app-accent-soft: color-mix(in srgb, var(--app-accent) 15%, transparent);
+  --app-highlight: #2dd4bf;
+  min-height: 100vh;
+  color: var(--app-text);
+  background-color: var(--app-bg);
+  background-image:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--app-bg) 82%, transparent),
+      color-mix(in srgb, var(--app-bg) 92%, transparent)
+    ),
+    var(--app-background-image);
+  background-attachment: fixed;
+  background-position: center;
+  background-size: cover;
+  color-scheme: dark;
+}
+
+.app-theme .bg-slate-950,
+.app-theme .auth-layout {
+  background-color: transparent;
+}
+
+.app-theme .app-sidebar {
+  background-image:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--app-bg) 72%, transparent),
+      color-mix(in srgb, var(--app-bg) 86%, transparent)
+    ),
+    url("./assets/sidebar-backdrop.svg");
+  background-position: center;
+  background-size: cover;
+}
+
+.app-theme .bg-white {
+  background-color: var(--app-surface);
+}
+
+.app-theme .bg-slate-50 {
+  background-color: var(--app-bg);
+}
+
+.app-theme .auth-layout.bg-slate-50 {
+  background-color: transparent;
+}
+
+.app-theme .bg-slate-100 {
+  background-color: var(--app-surface-muted);
+}
+
+.app-theme .bg-slate-200 {
+  background-color: color-mix(in srgb, #22314a 78%, var(--app-accent) 22%);
+}
+
+.app-theme .bg-violet-50 {
+  background-color: var(--app-accent-soft);
+}
+
+.app-theme .bg-violet-100 {
+  background-color: color-mix(in srgb, var(--app-accent) 22%, transparent);
+}
+
+.app-theme .bg-indigo-100 {
+  background-color: var(--app-accent-soft);
+}
+
+.app-theme .border-slate-100,
+.app-theme .border-slate-200,
+.app-theme .border-slate-300 {
+  border-color: var(--app-border);
+}
+
+.app-theme .border-violet-100 {
+  border-color: color-mix(in srgb, var(--app-accent) 28%, transparent);
+}
+
+.app-theme .text-slate-900 {
+  color: var(--app-text);
+}
+
+.app-theme .text-slate-800 {
+  color: color-mix(in srgb, #dce5f2 92%, var(--app-accent) 8%);
+}
+
+.app-theme .text-slate-700 {
+  color: #c3cfdf;
+}
+
+.app-theme .text-slate-600 {
+  color: #adbacd;
+}
+
+.app-theme .text-slate-500 {
+  color: var(--app-muted);
+}
+
+.app-theme .text-slate-400 {
+  color: #8192aa;
+}
+
+.app-theme .text-indigo-600,
+.app-theme .text-indigo-700,
+.app-theme .text-indigo-500,
+.app-theme .text-violet-600 {
+  color: var(--app-accent);
+}
+
+.app-theme .text-violet-500 {
+  color: var(--app-accent);
+}
+
+.app-theme .bg-violet-500,
+.app-theme .bg-violet-600,
+.app-theme .bg-indigo-600 {
+  background-color: var(--app-accent-strong);
+}
+
+.app-theme .accent-gradient {
+  background-image: linear-gradient(115deg, var(--app-accent), var(--app-accent-strong));
+}
+
+.app-theme .accent-gradient:disabled {
+  opacity: 1;
+  background-image: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--app-accent) 48%, var(--app-surface-muted)),
+    color-mix(in srgb, var(--app-accent-strong) 58%, var(--app-surface-muted))
+  );
+  box-shadow: none;
+}
+
+.app-theme .border-indigo-500 {
+  border-color: var(--app-accent);
+}
+
+.app-theme .border-violet-500 {
+  border-color: var(--app-accent);
+}
+
+.app-theme [class~="hover:bg-indigo-700"]:hover {
+  background-color: var(--app-accent-strong);
+}
+
+.app-theme [class~="focus:border-indigo-500"]:focus {
+  border-color: var(--app-accent);
+}
+
+.app-theme [class~="hover:bg-slate-50"]:hover {
+  background-color: #1b2940;
+}
+
+.app-theme [class~="hover:text-slate-700"]:hover,
+.app-theme [class~="hover:text-slate-600"]:hover {
+  color: var(--app-text);
+}
+
+.app-theme .bg-emerald-400 {
+  background-color: var(--app-highlight);
+}
+
+.app-theme .text-emerald-400,
+.app-theme .text-emerald-500,
+.app-theme .text-emerald-600 {
+  color: var(--app-highlight);
+}
+
+.app-theme input,
+.app-theme textarea,
+.app-theme select {
+  color: #e2e8f0;
+}
+
+.app-theme input::placeholder,
+.app-theme textarea::placeholder {
+  color: #7788a1;
+}
+
+.app-theme input:focus,
+.app-theme textarea:focus,
+.app-theme select:focus {
+  --tw-ring-color: color-mix(in srgb, var(--app-accent) 35%, transparent);
+}
+
+.app-theme ::selection {
+  color: #fff;
+  background: var(--app-accent-strong);
+}
+
+.app-theme ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.app-theme ::-webkit-scrollbar-track {
+  background: var(--app-bg);
+}
+
+.app-theme ::-webkit-scrollbar-thumb {
+  border: 2px solid var(--app-bg);
+  border-radius: 999px;
+  background: color-mix(in srgb, #354660 72%, var(--app-accent) 28%);
+}
+
+.auth-card {
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid color-mix(in srgb, var(--app-border, #283750) 82%, white 18%);
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--app-surface, #121c2e) 94%, transparent);
+  box-shadow: 0 28px 90px rgb(0 0 0 / 32%);
+  backdrop-filter: blur(18px);
+}
+
+.auth-brand-panel {
+  background:
+    radial-gradient(ellipse at 82% 18%, rgb(167 139 250 / 22%), transparent 42%),
+    linear-gradient(135deg, #10152d 0%, #232264 48%, #5428a3 100%);
+}
+
+@media (max-width: 640px) {
+  .auth-card {
+    padding: 1.5rem;
+    border-radius: 1.25rem;
+  }
+}

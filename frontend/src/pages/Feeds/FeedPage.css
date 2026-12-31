@@ -1,0 +1,419 @@
+.feed-page {
+    min-height: 100vh;
+    padding: 28px;
+    background: #f8fafc;
+    color: #172033;
+}
+
+.feed-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 28px;
+}
+
+.feed-header h1 {
+    font-size: 27px;
+    font-weight: 750;
+    margin: 0 0 7px;
+}
+
+.feed-header p {
+    color: #718096;
+    margin: 0;
+}
+
+.feed-header-actions,
+.create-post-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.feed-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 24px;
+    max-width: 1450px;
+    margin: auto;
+}
+
+.feed-main {
+    min-width: 0;
+}
+
+.feed-filters {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    margin-bottom: 20px;
+}
+
+.filter {
+    padding: 10px 18px;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: white;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.filter.active {
+    background: #5140e8;
+    color: white;
+    border-color: #5140e8;
+}
+
+.create-post-card,
+.feed-card,
+.ai-assistant-card,
+.engagement-card {
+    background: white;
+    border: 1px solid #e8ebf2;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 15px rgba(30, 40, 80, 0.035);
+}
+
+.create-post-top,
+.post-header {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.user-avatar,
+.comment-avatar {
+    width: 43px;
+    height: 43px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #312e81, #7c3aed);
+    color: white;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.create-post-top textarea {
+    flex: 1;
+    min-height: 70px;
+    resize: vertical;
+    border: 0;
+    outline: none;
+    font: inherit;
+    padding: 12px;
+    background: #f8fafc;
+    border-radius: 10px;
+}
+
+.create-post-actions {
+    border-top: 1px solid #edf0f5;
+    padding-top: 15px;
+    margin-top: 15px;
+    flex-wrap: wrap;
+}
+
+.primary-button {
+    background: #5038ee;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.secondary-action {
+    background: transparent;
+    border: none;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+}
+
+.ai-action,
+.ai-reply-button {
+    color: #6545db;
+}
+
+.post-header {
+    margin-bottom: 17px;
+}
+
+.post-user-info {
+    flex: 1;
+}
+
+.post-user-info h3 {
+    font-size: 15px;
+    margin: 0 0 4px;
+}
+
+.post-user-info p {
+    font-size: 12px;
+    color: #94a3b8;
+    margin: 0;
+}
+
+.platform-badge {
+    background: #f1edff;
+    color: #6245db;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
+.icon-button {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+    padding: 7px;
+}
+
+.post-content {
+    line-height: 1.7;
+    color: #334155;
+    font-size: 14px;
+}
+
+.post-image {
+    width: 100%;
+    max-height: 430px;
+    object-fit: cover;
+    border-radius: 10px;
+    margin-top: 10px;
+}
+
+.post-stats {
+    display: flex;
+    justify-content: space-between;
+    padding: 15px 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.post-actions {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid #edf0f5;
+    padding-top: 14px;
+    gap: 8px;
+}
+
+.post-actions button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: transparent;
+    border: none;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.post-actions button.liked {
+    color: #e04469;
+}
+
+.comment-section {
+    border-top: 1px solid #edf0f5;
+    margin-top: 17px;
+    padding-top: 16px;
+}
+
+.comment-item {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.comment-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+}
+
+.comment-body {
+    background: #f8fafc;
+    padding: 10px 14px;
+    border-radius: 10px;
+}
+
+.comment-body strong {
+    font-size: 13px;
+}
+
+.comment-body p {
+    font-size: 13px;
+    margin: 5px 0 0;
+}
+
+.comment-input {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.comment-input input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    padding: 11px;
+    outline-color: #6750e8;
+}
+
+.comment-input button {
+    background: #5038ee;
+    color: white;
+    border: none;
+    padding: 10px 14px;
+    border-radius: 9px;
+    cursor: pointer;
+}
+
+.ai-reply-button {
+    margin-top: 13px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: #f3f0ff;
+    border: 0;
+    padding: 9px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.feed-right-sidebar {
+    position: sticky;
+    top: 20px;
+    align-self: start;
+}
+
+.ai-card-heading {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 22px;
+}
+
+.ai-icon {
+    background: linear-gradient(135deg, #312e81, #7c3aed);
+    color: white;
+    padding: 11px;
+    border-radius: 10px;
+}
+
+.ai-card-heading h3,
+.engagement-card h3 {
+    font-size: 15px;
+    margin: 0 0 5px;
+}
+
+.ai-card-heading p,
+.engagement-card p {
+    font-size: 12px;
+    color: #94a3b8;
+    margin: 0;
+}
+
+.ai-suggestions {
+    display: grid;
+    gap: 10px;
+}
+
+.ai-suggestions button {
+    padding: 12px;
+    background: #f8f7ff;
+    border: 1px solid #eeeaff;
+    color: #5741ba;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.engagement-number {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0 8px;
+}
+
+.engagement-number h2 {
+    font-size: 27px;
+    margin: 0;
+}
+
+.engagement-number span {
+    color: #16a36a;
+    font-size: 13px;
+}
+
+.ai-result {
+    margin-top: 15px;
+    padding: 12px;
+    background: #f3f0ff;
+    border-radius: 9px;
+    color: #5038ee;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font-size: 13px;
+}
+
+.ai-result span {
+    flex: 1;
+}
+
+.ai-result button {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: inherit;
+}
+
+@media (max-width: 1000px) {
+    .feed-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .feed-right-sidebar {
+        position: static;
+    }
+}
+
+@media (max-width: 600px) {
+    .feed-page {
+        padding: 15px;
+    }
+
+    .feed-header {
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .feed-header h1 {
+        font-size: 21px;
+    }
+
+    .feed-header-actions .primary-button {
+        padding: 10px;
+    }
+
+    .create-post-actions {
+        gap: 14px;
+    }
+
+    .post-actions {
+        flex-wrap: wrap;
+    }
+}

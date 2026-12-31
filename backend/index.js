@@ -1,0 +1,113 @@
+import express from 'express'
+import cors from 'cors'
+import morgan from 'morgan'
+import dotenv from 'dotenv'
+import cookieParser from 'cookie-parser'
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
+import { Server } from 'socket.io'
+import http from 'http'
+import jwt from 'jsonwebtoken'
+
+//DB Connection
+import { dbConnect } from './config/DB.js'
+
+//Routes
+import authRoutes from './routes/auth.routes.js'
+import imageRoute from './routes/image.route.js'
+import postRoutes from './routes/post.route.js'
+import chatRoutes from './routes/chat.routes.js'
+import aiRoutes from './routes/ai.routes.js'
+import connectionRoutes from './routes/connection.routes.js'
+import { startScheduledPostPublisher } from './utils/ScheduledPosts.js'
+
+
+dotenv.config({
+    quiet: true
+})
+const app = express()
+
+app.use('/api', rateLimit({
+    windowMs: 60000,
+    limit: 120,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false
+}));
+
+app.use(express.json({ limit: '1mb' }));
+app.use(helmet());
+app.use(cors(
+    {
+        origin: process.env.CLIENT_URL,
+        methods: ['POST', 'GET', 'PUT', 'DELETE', 'PATCH'],
+        allowedHeaders: ["Content-Type", "Authorization"],
+        credentials: true
+    }
+))
+app.use(morgan('dev'))
+app.use(cookieParser())
+
+//Create Server
+const server = http.createServer(app)
+// socket
+const io = new Server(server, {
+    cors: {
+        origin: process.env.CLIENT_URL,
+        methods: ['POST', 'GET', 'PUT', 'DELETE', 'PATCH'],
+        credentials: true
+    }
+})
+
+io.use((socket, next) => {
+    const token = socket.handshake.auth?.token
+    if (typeof token !== 'string') {
+        return next(new Error('Authentication required'))
+    }
+
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+            algorithms: ['HS256']
+        })
+        if (typeof decoded === 'string' || typeof decoded.id !== 'string') {
+            return next(new Error('Invalid or expired token'))
+        }
+
+        socket.data.userId = decoded.id
+        return next()
+    } catch {
+        return next(new Error('Invalid or expired token'))
+    }
+})
+
+app.set('io', io)
+
+//socket connection
+io.on('connection', (socket) => {
+    console.log("User connected:", socket.id);
+    socket.join('authenticated')
+    socket.join(`user:${socket.data.userId}`)
+
+    // Disconnect event
+    socket.on("disconnect", () => {
+        console.log("User disconnected:", socket.id);
+    });
+})
+
+
+const PORT = process.env.PORT || 8000
+
+//Routes
+app.use('/api/auth', authRoutes)
+app.use('/api/image-upload', imageRoute)
+app.use("/api/post", postRoutes)
+app.use('/api/chat', chatRoutes)
+app.use('/api/ai', aiRoutes)
+app.use('/api/connections', connectionRoutes)
+
+//Listen
+server.listen(PORT, () => {
+    dbConnect()
+    startScheduledPostPublisher(io)
+    console.log(`The social media server running on ${PORT}`)
+})
+

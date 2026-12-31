@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="1000" viewBox="0 0 420 1000" fill="none">
+  <defs>
+    <linearGradient id="base" x1="30" y1="0" x2="390" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#221842"/>
+      <stop offset=".52" stop-color="#101C32"/>
+      <stop offset="1" stop-color="#0B1220"/>
+    </linearGradient>
+    <radialGradient id="violet" cx="0" cy="0" r="1" gradientTransform="matrix(260 250 -220 229 108 195)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8B5CF6" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="teal" cx="0" cy="0" r="1" gradientTransform="matrix(210 188 -194 216 329 738)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2DD4BF" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#2DD4BF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="line" x1="54" y1="330" x2="402" y2="678" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C4B5FD" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#5EEAD4" stop-opacity=".08"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#base)" d="M0 0h420v1000H0z"/>
+  <path fill="url(#violet)" d="M0 0h420v1000H0z"/>
+  <path fill="url(#teal)" d="M0 0h420v1000H0z"/>
+  <g stroke="url(#line)" opacity=".55">
+    <path d="M-65 371c111-127 202-116 283-28 68 74 119 92 218 11"/>
+    <path d="M-66 407c111-127 202-116 283-28 68 74 119 92 218 11"/>
+    <path d="M-67 443c111-127 202-116 283-28 68 74 119 92 218 11"/>
+  </g>
+  <g fill="#E9D5FF">
+    <circle cx="322" cy="177" r="2" opacity=".8"/>
+    <circle cx="278" cy="235" r="1.5" opacity=".65"/>
+    <circle cx="76" cy="608" r="2" opacity=".7"/>
+    <circle cx="345" cy="854" r="1.5" opacity=".75"/>
+    <circle cx="105" cy="815" r="1.5" opacity=".55"/>
+  </g>
+</svg>
