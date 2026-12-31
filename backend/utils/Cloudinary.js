@@ -1,5 +1,4 @@
 import { v2 as cloudinary } from 'cloudinary'
-import fs from 'fs/promises'
 import dotenv from 'dotenv'
 import streamifier from 'streamifier'
 
@@ -13,29 +12,38 @@ cloudinary.config({
     api_secret: process.env.CLOUDINARY_SECRET_KEY
 })
 
+const streamUpload = (buffer, options = {}) => {
+    return new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(options, (error, result) => {
+            if (error) return reject(error)
+            resolve(result)
+        })
+        streamifier.createReadStream(buffer).pipe(uploadStream)
+    })
+}
 
-export const uploadCloudinary = async (imageFile) => {
+export const uploadCloudinary = async (file) => {
     try {
-        const result = await cloudinary.uploader.upload(imageFile)
+        if (!file?.buffer) {
+            throw new Error('File buffer is missing. Check Multer configuration.')
+        }
+
+        const result = await streamUpload(file.buffer)
         return result.secure_url
 
     } catch (error) {
-        onsole.log("Cloudinary error:", error)  // now you'll see the real reason
+        console.error('Cloudinary error:', error)
         throw error
-    }
-    finally {
-        if (fs.existsSync(file)) fs.unlinkSync(file)
     }
 }
 
-
 export const uploadFileToCloudinary = async (file, options = {}) => {
     try {
-        if (!file?.path) {
-            throw new Error('File path is missing. Check Multer configuration.')
+        if (!file?.buffer) {
+            throw new Error('File buffer is missing. Check Multer configuration.')
         }
 
-        const result = await cloudinary.uploader.upload(file.path, {
+        const result = await streamUpload(file.buffer, {
             resource_type: 'auto',
             folder: 'posts',
             ...options
@@ -46,11 +54,6 @@ export const uploadFileToCloudinary = async (file, options = {}) => {
     } catch (error) {
         console.error('Cloudinary upload error:', error)
         throw error
-
-    } finally {
-        if (file?.path) {
-            await fs.unlink(file.path).catch(() => { })
-        }
     }
 }
 
