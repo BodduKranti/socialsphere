@@ -90,7 +90,7 @@ const Explore = () => {
                 <div role="alert" className="rounded-2xl border border-slate-100 bg-white p-8 text-center text-sm text-rose-400">Could not load people. Please try again.</div>
             ) : response?.users.length ? (
                 <>
-                    <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
                         {response.users.map((person) => {
                             const connection = connectionByUser.get(person._id)
                             const isIncoming = connection?.status === 'pending' && connection.direction === 'incoming'

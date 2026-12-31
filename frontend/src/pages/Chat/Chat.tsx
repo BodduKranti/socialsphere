@@ -4,6 +4,8 @@ import {
     ChevronLeft,
     FileText,
     ImagePlus,
+    Mic,
+    MicOff,
     MessageCircle,
     Paperclip,
     Send,
@@ -11,7 +13,7 @@ import {
     Sparkles,
     X
 } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useContext, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { AuthUser } from '../../utils/AuthContext'
 import { useGetConnections } from '../../hooks/connectionHook'
 import {
@@ -26,6 +28,13 @@ import {
 } from '../../hooks/chatHook'
 import * as services from '../../services/ApiRequest'
 import { Routes } from '../../types'
+import useSpeechToText from '../../hooks/useSpeechToText'
+import RealtimeSocketContext from '../../provider/RealtimeSocketContext'
+
+const useRealtimeSocket = () => {
+    const store = useContext(RealtimeSocketContext)
+    return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+}
 
 const EMPTY_CONVERSATIONS: ChatConversation[] = []
 const EMPTY_CONNECTIONS: { partner: ChatUser; _id: string }[] = []
@@ -116,19 +125,19 @@ const MessageText = ({ text }: { text: string }) => {
     return (
         <div className="min-w-0 space-y-2 text-sm leading-6">
             {blocks.map((block, index) => block.type === 'paragraph' ? (
-                <p key={`paragraph-${index}`} className="whitespace-pre-wrap break-words">
+                <p key={`paragraph-${index}`} className="whitespace-pre-wrap wrap-break-word">
                     {renderInlineText(block.text)}
                 </p>
             ) : block.ordered ? (
                 <ol key={`list-${index}`} className="list-decimal space-y-1 pl-5">
                     {block.items.map((item, itemIndex) => (
-                        <li key={itemIndex} className="break-words pl-1">{renderInlineText(item)}</li>
+                        <li key={itemIndex} className="wrap-break-word pl-1">{renderInlineText(item)}</li>
                     ))}
                 </ol>
             ) : (
                 <ul key={`list-${index}`} className="list-disc space-y-1 pl-5">
                     {block.items.map((item, itemIndex) => (
-                        <li key={itemIndex} className="break-words pl-1">{renderInlineText(item)}</li>
+                        <li key={itemIndex} className="wrap-break-word pl-1">{renderInlineText(item)}</li>
                     ))}
                 </ul>
             ))}
@@ -140,7 +149,7 @@ const Attachment = ({ file }: { file: ChatAttachment }) => {
     if (file.mimeType.startsWith('image/')) {
         return (
             <a href={file.url} target="_blank" rel="noreferrer" className="block min-w-0 max-w-full overflow-hidden rounded-xl">
-                    <img src={file.url} alt={file.filename} className="block max-h-64 max-w-full rounded-xl object-contain" />
+                <img src={file.url} alt={file.filename} className="block max-h-64 max-w-full rounded-xl object-contain" />
             </a>
         )
     }
@@ -165,6 +174,7 @@ const Attachment = ({ file }: { file: ChatAttachment }) => {
 
 const Chat = () => {
     const { user } = AuthUser()
+    const socket = useRealtimeSocket()
     const { data: connectionData, isLoading: connectionsLoading, isError: connectionsError } = useGetConnections(user?._id)
     const { data: conversationsData, isLoading: conversationsLoading, isError: conversationsError } = useGetConversations()
     const conversations = conversationsData?.conversations ?? EMPTY_CONVERSATIONS
@@ -185,6 +195,11 @@ const Chat = () => {
     const [fileInputKey, setFileInputKey] = useState(0)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const messagesContainerRef = useRef<HTMLDivElement>(null)
+    const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const partnerTypingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const typingConversationRef = useRef<string | null>(null)
+    const draftRef = useRef('')
+    const [partnerTyping, setPartnerTyping] = useState(false)
 
     const openConversation = useOpenConversation()
     const sendMessage = useSendChatMessage()
@@ -203,7 +218,79 @@ const Chat = () => {
         if (container) {
             container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
         }
-    }, [messages.length, conversationId])
+    }, [messages.length, conversationId, partnerTyping])
+
+    useEffect(() => {
+        if (!socket || !activeConversationId) return
+
+        const handleTyping = (payload: {
+            conversationId: string
+            userId: string
+            isTyping: boolean
+        }) => {
+            if (payload.conversationId === activeConversationId && payload.userId !== currentUserId) {
+                setPartnerTyping(payload.isTyping)
+                if (partnerTypingTimeoutRef.current) clearTimeout(partnerTypingTimeoutRef.current)
+                if (payload.isTyping) {
+                    partnerTypingTimeoutRef.current = setTimeout(() => {
+                        setPartnerTyping(false)
+                        partnerTypingTimeoutRef.current = null
+                    }, 3000)
+                }
+            }
+        }
+
+        socket.on('chat:typing', handleTyping)
+        return () => {
+            socket.off('chat:typing', handleTyping)
+            if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+            if (partnerTypingTimeoutRef.current) clearTimeout(partnerTypingTimeoutRef.current)
+            if (typingConversationRef.current === activeConversationId) {
+                socket.emit('chat:typing', { conversationId: activeConversationId, isTyping: false })
+                typingConversationRef.current = null
+            }
+        }
+    }, [activeConversationId, currentUserId, socket])
+
+    const handleDraftChange = (value: string) => {
+        draftRef.current = value
+        setDraft(value)
+        if (!socket || !activeConversationId) return
+
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+        if (!value.trim()) {
+            if (typingConversationRef.current === activeConversationId) {
+                socket.emit('chat:typing', { conversationId: activeConversationId, isTyping: false })
+                typingConversationRef.current = null
+            }
+            return
+        }
+
+        if (typingConversationRef.current !== activeConversationId) {
+            if (typingConversationRef.current) {
+                socket.emit('chat:typing', {
+                    conversationId: typingConversationRef.current,
+                    isTyping: false
+                })
+            }
+            socket.emit('chat:typing', { conversationId: activeConversationId, isTyping: true })
+            typingConversationRef.current = activeConversationId
+        }
+
+        typingTimeoutRef.current = setTimeout(() => {
+            socket.emit('chat:typing', { conversationId: activeConversationId, isTyping: false })
+            if (typingConversationRef.current === activeConversationId) {
+                typingConversationRef.current = null
+            }
+            typingTimeoutRef.current = null
+        }, 1400)
+    }
+
+    const voiceInput = useSpeechToText((transcript) => {
+        const currentDraft = draftRef.current
+        const nextDraft = `${currentDraft}${currentDraft && !/\s$/.test(currentDraft) ? ' ' : ''}${transcript}`
+        handleDraftChange(nextDraft)
+    })
 
     const aiMutation = useMutation({
         mutationKey: ['chat-ai-assist'],
@@ -222,8 +309,10 @@ const Chat = () => {
         setChatError('')
         setConversationId(id)
         setActivePartner(partner)
+        setPartnerTyping(false)
         setMobileChatOpen(true)
         setFiles([])
+        draftRef.current = ''
         setDraft('')
     }
 
@@ -231,8 +320,10 @@ const Chat = () => {
         setChatError('')
         setConversationId('')
         setActivePartner(partner)
+        setPartnerTyping(false)
         setMobileChatOpen(true)
         setFiles([])
+        draftRef.current = ''
         setDraft('')
         openConversation.mutate(partner._id, {
             onSuccess: (response) => setConversationId(response.conversationId),
@@ -262,6 +353,11 @@ const Chat = () => {
     const handleSend = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (!activeConversationId || (!draft.trim() && files.length === 0) || sendMessage.isPending) return
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+        if (typingConversationRef.current === activeConversationId) {
+            socket?.emit('chat:typing', { conversationId: activeConversationId, isTyping: false })
+            typingConversationRef.current = null
+        }
 
         const formData = new FormData()
         formData.append('text', draft.trim())
@@ -269,6 +365,7 @@ const Chat = () => {
         setChatError('')
         sendMessage.mutate({ conversationId: activeConversationId, formData }, {
             onSuccess: () => {
+                draftRef.current = ''
                 setDraft('')
                 setFiles([])
                 setFileInputKey((key) => key + 1)
@@ -412,7 +509,8 @@ const Chat = () => {
                             {aiOpen && (
                                 <section className="border-b border-slate-100 bg-violet-50/40 p-4">
                                     <p className="mb-2 text-[11px] leading-5 text-slate-500">
-                                        AI uses up to 12 recent text messages for context when you request a suggestion. It never sends a reply for you.
+                                        AI uses up to 12 recent text messages for context when you request a suggestion.
+                                        It never sends a reply for you.
                                     </p>
                                     <form onSubmit={requestAiSuggestion} className="flex gap-2">
                                         <input
@@ -437,6 +535,7 @@ const Chat = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => {
+                                                    draftRef.current = aiSuggestion
                                                     setDraft(aiSuggestion)
                                                     setAiOpen(false)
                                                 }}
@@ -462,8 +561,8 @@ const Chat = () => {
                                     const sender = typeof message.sender === 'string' ? undefined : message.sender
                                     return (
                                         <div key={message._id} className={`flex min-w-0 w-full ${mine ? 'justify-end' : 'justify-start'}`}>
-                                            <article className={`flex min-w-0 w-fit max-w-[85%] flex-col space-y-2 sm:max-w-[75%] xl:max-w-[48rem] ${mine ? 'items-end' : 'items-start'}`}>
-                                                <div className={`min-w-0 max-w-full overflow-hidden rounded-2xl px-4 py-3 [overflow-wrap:anywhere] ${mine ? 'rounded-br-md bg-violet-500 text-white' : 'rounded-bl-md border border-slate-100 bg-white text-slate-700'}`}>
+                                            <article className={`flex min-w-0 w-fit max-w-[85%] flex-col space-y-2 sm:max-w-[75%] xl:max-w-3xl ${mine ? 'items-end' : 'items-start'}`}>
+                                                <div className={`min-w-0 max-w-full overflow-hidden rounded-2xl px-4 py-3 wrap-anywhere ${mine ? 'rounded-br-md bg-violet-500 text-white' : 'rounded-bl-md border border-slate-100 bg-white text-slate-700'}`}>
                                                     {message.text && <MessageText text={message.text} />}
                                                     {message.attachments?.length > 0 && (
                                                         <div className={`mt-2 space-y-2 ${message.text ? 'border-t border-white/15 pt-2' : ''}`}>
@@ -487,6 +586,11 @@ const Chat = () => {
                                             <p className="mt-1 text-xs text-slate-500">Messages and attachments are private to this conversation.</p>
                                         </div>
                                     </div>
+                                )}
+                                {partnerTyping && (
+                                    <p role="status" className="w-fit rounded-2xl rounded-bl-md border border-slate-100 bg-white px-4 py-2 text-xs text-slate-500">
+                                        {activeChatPartner.name} is typing…
+                                    </p>
                                 )}
                             </div>
 
@@ -540,6 +644,17 @@ const Chat = () => {
                                         >
                                             <Smile size={19} />
                                         </button>
+                                        <button
+                                            type="button"
+                                            aria-label={voiceInput.listening ? 'Stop voice input' : 'Start voice input'}
+                                            aria-pressed={voiceInput.listening}
+                                            title={voiceInput.supported ? 'Speak to add message text' : 'Voice input is not supported by this browser'}
+                                            disabled={!voiceInput.supported}
+                                            onClick={voiceInput.toggle}
+                                            className={`rounded-lg p-2 transition disabled:cursor-not-allowed disabled:opacity-40 ${voiceInput.listening ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-500 hover:bg-slate-50 hover:text-violet-600'}`}
+                                        >
+                                            {voiceInput.listening ? <MicOff size={19} /> : <Mic size={19} />}
+                                        </button>
                                         {emojiOpen && (
                                             <div className="absolute bottom-full left-0 z-20 mb-2 grid w-64 grid-cols-4 gap-1 rounded-xl border border-slate-100 bg-white p-2 shadow-xl">
                                                 {EMOJIS.map((emoji) => (
@@ -548,7 +663,7 @@ const Chat = () => {
                                                         type="button"
                                                         aria-label={`Add ${emoji}`}
                                                         onClick={() => {
-                                                            setDraft((current) => `${current}${emoji}`)
+                                                            handleDraftChange(`${draftRef.current}${emoji}`)
                                                             setEmojiOpen(false)
                                                         }}
                                                         className="flex h-10 w-10 items-center justify-center rounded-lg text-xl hover:bg-slate-50"
@@ -561,7 +676,7 @@ const Chat = () => {
                                     </div>
                                     <textarea
                                         value={draft}
-                                        onChange={(event) => setDraft(event.target.value)}
+                                        onChange={(event) => handleDraftChange(event.target.value)}
                                         maxLength={2000}
                                         rows={1}
                                         placeholder="Write a message..."
@@ -579,6 +694,9 @@ const Chat = () => {
                                 <p className="mt-2 text-[10px] text-slate-400">
                                     Up to 8 images, videos, PDFs, or common documents · 25 MB per file
                                 </p>
+                                {voiceInput.error && (
+                                    <p className="mt-2 text-xs text-rose-500" role="status">{voiceInput.error}</p>
+                                )}
                             </form>
                         </>
                     ) : (

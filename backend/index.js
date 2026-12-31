@@ -8,6 +8,7 @@ import { rateLimit } from 'express-rate-limit';
 import { Server } from 'socket.io'
 import http from 'http'
 import jwt from 'jsonwebtoken'
+import mongoose from 'mongoose'
 
 //DB Connection
 import { dbConnect } from './config/DB.js'
@@ -21,6 +22,8 @@ import aiRoutes from './routes/ai.routes.js'
 import connectionRoutes from './routes/connection.routes.js'
 import notificationRoutes from './routes/notification.routes.js'
 import { startScheduledPostPublisher } from './utils/ScheduledPosts.js'
+import Conversation from './model/conversation.model.js'
+import Connection from './model/connection.model.js'
 
 
 dotenv.config({
@@ -105,6 +108,43 @@ io.on('connection', (socket) => {
     console.log("User connected:", socket.id);
     socket.join('authenticated')
     socket.join(`user:${socket.data.userId}`)
+
+    socket.on('chat:typing', async (payload) => {
+        const { conversationId, isTyping } = payload ?? {}
+        if (typeof conversationId !== 'string' || typeof isTyping !== 'boolean' ||
+            !mongoose.isValidObjectId(conversationId)) {
+            return
+        }
+
+        try {
+            await dbConnect()
+            const userId = socket.data.userId
+            const conversation = await Conversation.findOne({
+                _id: conversationId,
+                $or: [{ participantOne: userId }, { participantTwo: userId }]
+            }).select('participantOne participantTwo').lean()
+            if (!conversation) return
+
+            const participantOne = String(conversation.participantOne)
+            const participantTwo = String(conversation.participantTwo)
+            const partnerId = participantOne === userId ? participantTwo : participantOne
+            const [userOne, userTwo] = [userId, partnerId].sort()
+            const isConnected = await Connection.exists({
+                userOne,
+                userTwo,
+                status: 'accepted'
+            })
+            if (!isConnected) return
+
+            io.to(`user:${partnerId}`).emit('chat:typing', {
+                conversationId,
+                userId,
+                isTyping
+            })
+        } catch (error) {
+            console.error('Chat typing update failed:', error)
+        }
+    })
 
     // Disconnect event
     socket.on("disconnect", () => {

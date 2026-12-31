@@ -31,7 +31,7 @@ const PrivateRoute = () => {
                             ? 'h-full min-h-0 w-full max-w-362.5 pt-5 pb-0'
                             : 'max-w-362.5 py-7'}`}>
                             <div className={`${location.pathname === '/' ? 'flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-6' : ''} ${location.pathname === '/chat' ? 'flex h-full min-h-0 flex-col' : ''}`}>
-                                <div className={`${location.pathname === '/' ? 'order-2 min-w-0 xl:order-none' : ''} ${location.pathname === '/chat' ? 'flex h-full min-h-0 min-w-0 flex-col' : ''}`}>
+                                <div className={`${location.pathname === '/' ? 'order-2 min-w-0 xl:order-0' : ''} ${location.pathname === '/chat' ? 'flex h-full min-h-0 min-w-0 flex-col' : ''}`}>
                                     <Outlet />
                                 </div>
                                 {

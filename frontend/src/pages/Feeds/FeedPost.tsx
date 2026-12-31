@@ -1,4 +1,4 @@
-import { CalendarClock, ImagePlus, Plus, Sparkles, Video, X } from 'lucide-react'
+import { CalendarClock, ImagePlus, Mic, MicOff, Plus, Sparkles, Video, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import TextareaField from '../../components/ui/TextareaField'
@@ -8,6 +8,7 @@ import { AuthUser } from '../../utils/AuthContext'
 import { type FeedPost as FeedPostData, useCreatePost } from '../../hooks/userPosthook'
 import { isAxiosError } from 'axios'
 import { getIstDateTimeInputValue, parseIstDateTimeInput } from '../../utils/istTime'
+import useSpeechToText from '../../hooks/useSpeechToText'
 // import { useCreatePost } from '../../api/useCreatePost'
 
 type MediaItem = {
@@ -63,6 +64,18 @@ const FeedPost = () => {
         }
     })
     const content = useWatch({ control, name: 'text' })
+    const contentRef = useRef(content ?? '')
+    useEffect(() => {
+        contentRef.current = content ?? ''
+    }, [content])
+    const voiceInput = useSpeechToText((transcript) => {
+        const currentText = contentRef.current
+        const nextText = `${currentText}${currentText && !/\s$/.test(currentText) ? ' ' : ''}${transcript}`
+        contentRef.current = nextText
+        setValue('text', nextText, {
+            shouldDirty: true
+        })
+    })
     const location = useLocation()
     const navigate = useNavigate()
 
@@ -246,6 +259,18 @@ const FeedPost = () => {
                     <div className="flex flex-wrap gap-4">
                         <button
                             type="button"
+                            aria-label={voiceInput.listening ? 'Stop voice input' : 'Start voice input'}
+                            aria-pressed={voiceInput.listening}
+                            title={voiceInput.supported ? 'Speak to add text' : 'Voice input is not supported by this browser'}
+                            disabled={!voiceInput.supported}
+                            onClick={voiceInput.toggle}
+                            className={`flex items-center gap-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${voiceInput.listening ? 'text-rose-600' : 'text-slate-500 hover:text-violet-600'}`}
+                        >
+                            {voiceInput.listening ? <MicOff size={18} /> : <Mic size={18} />}
+                            {voiceInput.listening ? 'Stop voice' : 'Voice'}
+                        </button>
+                        <button
+                            type="button"
                             disabled={atFileLimit}
                             onClick={() => imageInputRef.current?.click()}
                             className="flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-violet-600 disabled:opacity-40 disabled:hover:text-slate-500"
@@ -332,6 +357,9 @@ const FeedPost = () => {
                 )}
                 {submitMessage && (
                     <p className="mt-3 text-xs text-slate-500" aria-live="polite">{submitMessage}</p>
+                )}
+                {voiceInput.error && (
+                    <p className="mt-3 text-xs text-rose-500" role="status">{voiceInput.error}</p>
                 )}
             </form>
 

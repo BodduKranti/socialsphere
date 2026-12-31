@@ -1,8 +1,9 @@
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useMemo } from 'react'
 import { type InfiniteData, useQueryClient } from '@tanstack/react-query'
 import { io } from 'socket.io-client'
 import type { ChatMessage } from '../hooks/chatHook'
 import { AuthUser } from '../utils/AuthContext'
+import RealtimeSocketContext, { type RealtimeSocketStore } from './RealtimeSocketContext'
 
 interface RealtimeComment {
     _id: string
@@ -28,9 +29,28 @@ interface PostsPage {
 
 type PostsData = InfiniteData<PostsPage, number>
 
+const createRealtimeSocketStore = (): RealtimeSocketStore => {
+    let activeSocket: ReturnType<typeof io> | null = null
+    const listeners = new Set<() => void>()
+
+    return {
+        getSnapshot: () => activeSocket,
+        subscribe: (listener) => {
+            listeners.add(listener)
+            return () => listeners.delete(listener)
+        },
+        setSocket: (socket) => {
+            if (activeSocket === socket) return
+            activeSocket = socket
+            listeners.forEach((listener) => listener())
+        }
+    }
+}
+
 const RealtimeProvider = ({ children }: { children: ReactNode }) => {
     const { token } = AuthUser()
     const queryClient = useQueryClient()
+    const socketStore = useMemo(() => createRealtimeSocketStore(), [])
 
     useEffect(() => {
         if (!token) return
@@ -50,6 +70,7 @@ const RealtimeProvider = ({ children }: { children: ReactNode }) => {
         }
 
         const socket = io(socketOrigin, { auth: { token } })
+        socketStore.setSocket(socket)
         const updatePost = (postId: string, update: (post: RealtimePost) => RealtimePost) => {
             queryClient.setQueryData<PostsData>(['get-all-posts'], (current) => {
                 if (!current) return current
@@ -190,10 +211,15 @@ const RealtimeProvider = ({ children }: { children: ReactNode }) => {
 
         return () => {
             socket.disconnect()
+            socketStore.setSocket(null)
         }
-    }, [queryClient, token])
+    }, [queryClient, socketStore, token])
 
-    return children
+    return (
+        <RealtimeSocketContext.Provider value={socketStore}>
+            {children}
+        </RealtimeSocketContext.Provider>
+    )
 }
 
 export default RealtimeProvider
