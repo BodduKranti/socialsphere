@@ -101,6 +101,20 @@ const PORT = process.env.PORT || 8000
 app.get('/api', (req, res) => {
     res.send('api is running')
 })
+
+app.use('/api', async (req, res, next) => {
+    try {
+        await dbConnect()
+        return next()
+    } catch (error) {
+        console.error(`MongoDB connection failed for ${req.method} ${req.path}:`, error.message)
+        return res.status(503).json({
+            success: false,
+            message: 'Database unavailable. Verify MONGO_URL in the backend deployment settings and confirm MongoDB allows connections from Vercel.'
+        })
+    }
+})
+
 app.use('/api/auth', authRoutes)
 app.use('/api/image-upload', imageRoute)
 app.use("/api/post", postRoutes)
@@ -108,10 +122,11 @@ app.use('/api/chat', chatRoutes)
 app.use('/api/ai', aiRoutes)
 app.use('/api/connections', connectionRoutes)
 
-//Listen
 server.listen(PORT, () => {
-    dbConnect()
-    startScheduledPostPublisher(io)
     console.log(`The social media server running on ${PORT}`)
+    void dbConnect()
+        .then(() => startScheduledPostPublisher(io))
+        .catch((error) => {
+            console.error('MongoDB startup connection failed. API requests will return 503 until the database is available:', error.message)
+        })
 })
-

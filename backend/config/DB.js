@@ -14,20 +14,30 @@ dotenv.config({
 
 // config/DB.js
 
-let isConnected = false
+let connectionPromise = null
+
+mongoose.connection.on('disconnected', () => {
+    connectionPromise = null
+})
 
 export const dbConnect = async () => {
-    if (isConnected && mongoose.connection.readyState === 1) return
+    if (mongoose.connection.readyState === 1) return
 
     const mongoUrl = process.env.MONGO_URL
     if (!mongoUrl?.trim()) {
         throw new Error('MONGO_URL is missing. Set it in backend/.env before starting the server.')
     }
 
-    await mongoose.connect(mongoUrl, {
-        serverSelectionTimeoutMS: 10000,
-    })
+    if (!connectionPromise) {
+        connectionPromise = mongoose.connect(mongoUrl, {
+            serverSelectionTimeoutMS: 10000,
+        }).then(() => {
+            console.log('MongoDB connected')
+        }).catch((error) => {
+            connectionPromise = null
+            throw error
+        })
+    }
 
-    isConnected = true
-    console.log('MongoDB connected')
+    await connectionPromise
 }
