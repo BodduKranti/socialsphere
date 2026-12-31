@@ -38,6 +38,14 @@ export const updateRequest = async <T = unknown, P = unknown>(
     return response.data;
 };
 
+export const patchRequest = async <T = unknown, P = unknown>(
+    URL: string,
+    payload: P
+): Promise<T> => {
+    const response = await apiRequest.patch<T>(URL, payload);
+    return response.data;
+};
+
 export const deleteRequest = async <T = unknown>(
     URL: string
 ): Promise<T> => {

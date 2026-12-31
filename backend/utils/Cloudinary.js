@@ -105,3 +105,36 @@ export const deleteMultipleFromCloudinary = async (media = []) => {
 
     return results
 }
+
+export const duplicateCloudinaryMedia = async (media = []) => {
+    const results = await Promise.allSettled(media.map(async (item) => {
+        const result = await cloudinary.uploader.upload(item.url, {
+            folder: 'posts',
+            resource_type: item.resource_type
+        })
+        return {
+            url: result.secure_url,
+            public_id: result.public_id,
+            resource_type: result.resource_type,
+            format: result.format,
+            duration: result.duration
+        }
+    }))
+    const duplicates = results
+        .filter((result) => result.status === 'fulfilled')
+        .map((result) => result.value)
+    const failure = results.find((result) => result.status === 'rejected')
+
+    if (failure?.status === 'rejected') {
+        if (duplicates.length) {
+            try {
+                await deleteMultipleFromCloudinary(duplicates)
+            } catch (cleanupError) {
+                console.error('Could not clean up partially duplicated post media:', cleanupError)
+            }
+        }
+        throw failure.reason
+    }
+
+    return duplicates
+}

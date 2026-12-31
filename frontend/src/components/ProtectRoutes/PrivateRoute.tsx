@@ -5,6 +5,7 @@ import LeftSidebar from '../LeftSidebar/LeftSidebar'
 import Header from '../Header/Header'
 import RightSidebar from '../RightSidebar/RightSidebar'
 import usePageTitle from '../../utils/usePageTitle'
+import VoiceAssistant from '../VoiceAssistant/VoiceAssistant'
 const PrivateRoute = () => {
     const { token, pageloading, isSidebarOpen, setSidebarOpen } = AuthUser()
     const location = useLocation()
@@ -45,7 +46,7 @@ const PrivateRoute = () => {
                 </main>
 
             </div>
-
+            <VoiceAssistant />
         </div>
     )
 }

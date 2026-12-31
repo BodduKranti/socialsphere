@@ -21,6 +21,7 @@ import chatRoutes from './routes/chat.routes.js'
 import aiRoutes from './routes/ai.routes.js'
 import connectionRoutes from './routes/connection.routes.js'
 import notificationRoutes from './routes/notification.routes.js'
+import moderationRoutes from './routes/moderation.routes.js'
 import { startScheduledPostPublisher } from './utils/ScheduledPosts.js'
 import Conversation from './model/conversation.model.js'
 import Connection from './model/connection.model.js'
@@ -180,6 +181,7 @@ app.use('/api/chat', chatRoutes)
 app.use('/api/ai', aiRoutes)
 app.use('/api/connections', connectionRoutes)
 app.use('/api/notifications', notificationRoutes)
+app.use('/api/moderation', moderationRoutes)
 
 server.listen(PORT, () => {
     console.log(`The social media server running on ${PORT}`)

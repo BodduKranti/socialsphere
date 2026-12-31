@@ -666,10 +666,10 @@ const Chat = () => {
                                         </button>
                                         <button
                                             type="button"
-                                            aria-label={voiceInput.listening ? 'Stop voice input' : 'Start voice input'}
+                                            aria-label={voiceInput.transcribing ? 'Transcribing voice input' : voiceInput.listening ? 'Stop voice input' : 'Start voice input'}
                                             aria-pressed={voiceInput.listening}
                                             title={voiceInput.supported ? 'Speak to add message text' : 'Voice input is not supported by this browser'}
-                                            disabled={!voiceInput.supported}
+                                            disabled={!voiceInput.supported || voiceInput.transcribing}
                                             onClick={voiceInput.toggle}
                                             className={`rounded-lg p-2 transition disabled:cursor-not-allowed disabled:opacity-40 ${voiceInput.listening ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-500 hover:bg-slate-50 hover:text-violet-600'}`}
                                         >

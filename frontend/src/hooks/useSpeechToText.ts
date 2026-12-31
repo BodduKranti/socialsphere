@@ -1,119 +1,175 @@
+import { isAxiosError } from 'axios'
 import { useEffect, useRef, useState } from 'react'
+import * as services from '../services/ApiRequest'
+import { Routes } from '../types'
 
-interface SpeechRecognitionResult {
-    readonly isFinal: boolean
-    readonly [index: number]: { readonly transcript: string }
+interface TranscriptionResponse {
+    text: string
+    language: string
 }
 
-interface SpeechRecognitionEvent {
-    readonly resultIndex: number
-    readonly results: ArrayLike<SpeechRecognitionResult>
+const languageTags: Record<string, string> = {
+    english: 'en-IN',
+    telugu: 'te-IN',
+    hindi: 'hi-IN',
+    tamil: 'ta-IN',
+    malayalam: 'ml-IN',
+    marathi: 'mr-IN',
+    bhojpuri: 'bho-IN',
+    bihari: 'bho-IN',
+    en: 'en-IN',
+    te: 'te-IN',
+    hi: 'hi-IN',
+    ta: 'ta-IN',
+    ml: 'ml-IN',
+    mr: 'mr-IN',
+    bho: 'bho-IN',
+    bh: 'bho-IN',
+    bih: 'bho-IN'
 }
 
-interface SpeechRecognitionErrorEvent {
-    readonly error: string
+const normalizeLanguageTag = (language: string) => {
+    const normalized = language.trim()
+    if (!normalized) return ''
+    const languageCode = normalized.toLowerCase().split('-')[0]
+    return languageTags[normalized.toLowerCase()] || languageTags[languageCode] || ''
 }
 
-interface SpeechRecognitionInstance {
-    lang: string
-    continuous: boolean
-    interimResults: boolean
-    onresult: ((event: SpeechRecognitionEvent) => void) | null
-    onerror: ((event: SpeechRecognitionErrorEvent) => void) | null
-    onend: (() => void) | null
-    start: () => void
-    stop: () => void
-}
+const getTranscriptionError = (error: unknown) => (
+    isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message || 'Could not transcribe this recording.'
+        : 'Could not transcribe this recording.'
+)
 
-type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance
-
-type SpeechWindow = Window & {
-    SpeechRecognition?: SpeechRecognitionConstructor
-    webkitSpeechRecognition?: SpeechRecognitionConstructor
-}
-
-const getSpeechRecognition = () => {
-    if (typeof window === 'undefined') return undefined
-    const speechWindow = window as SpeechWindow
-    return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition
-}
-
-const getSpeechError = (error: string) => {
-    if (error === 'not-allowed' || error === 'service-not-allowed') {
-        return 'Microphone access was denied. Allow microphone access and try again.'
-    }
-    if (error === 'no-speech') return 'No speech detected. Try speaking again.'
-    if (error === 'network') return 'Voice recognition is unavailable because of a network error.'
-    return 'Voice recognition stopped unexpectedly. Please try again.'
-}
-
-const useSpeechToText = (onTranscript: (text: string) => void) => {
-    const recognitionRef = useRef<SpeechRecognitionInstance | null>(null)
-    const onTranscriptRef = useRef(onTranscript)
+const useSpeechToText = (
+    onTranscript: (text: string, language: string) => void,
+    onLanguageDetected?: (language: string) => void
+) => {
+    const recorderRef = useRef<MediaRecorder | null>(null)
+    const streamRef = useRef<MediaStream | null>(null)
+    const chunksRef = useRef<Blob[]>([])
+    const callbacksRef = useRef({ onTranscript, onLanguageDetected })
+    const mountedRef = useRef(true)
     const [listening, setListening] = useState(false)
+    const [transcribing, setTranscribing] = useState(false)
     const [error, setError] = useState('')
-    const supported = Boolean(getSpeechRecognition())
+    const supported = typeof navigator !== 'undefined' &&
+        Boolean(navigator.mediaDevices?.getUserMedia) &&
+        typeof MediaRecorder !== 'undefined'
 
     useEffect(() => {
-        onTranscriptRef.current = onTranscript
-    }, [onTranscript])
+        callbacksRef.current = { onTranscript, onLanguageDetected }
+    }, [onTranscript, onLanguageDetected])
 
-    useEffect(() => () => {
-        const recognition = recognitionRef.current
-        recognitionRef.current = null
-        if (recognition) {
-            recognition.onresult = null
-            recognition.onerror = null
-            recognition.onend = null
-            recognition.stop()
+    useEffect(() => {
+        mountedRef.current = true
+        return () => {
+            mountedRef.current = false
+            const recorder = recorderRef.current
+            recorderRef.current = null
+            if (recorder && recorder.state !== 'inactive') {
+                recorder.ondataavailable = null
+                recorder.onstop = null
+                recorder.onerror = null
+                recorder.stop()
+            }
+            streamRef.current?.getTracks().forEach((track) => track.stop())
+            streamRef.current = null
         }
     }, [])
 
-    const toggle = () => {
-        if (recognitionRef.current) {
-            recognitionRef.current.stop()
+    const toggle = async () => {
+        const activeRecorder = recorderRef.current
+        if (activeRecorder) {
+            setListening(false)
+            setTranscribing(true)
+            if (activeRecorder.state !== 'inactive') activeRecorder.stop()
             return
         }
-
-        const SpeechRecognition = getSpeechRecognition()
-        if (!SpeechRecognition) {
-            setError('Voice input is not supported by this browser.')
+        if (transcribing) return
+        if (!supported) {
+            setError('Voice recording is not supported by this browser.')
             return
-        }
-
-        const recognition = new SpeechRecognition()
-        recognition.lang = navigator.language || 'en-US'
-        recognition.continuous = true
-        recognition.interimResults = false
-        recognition.onresult = (event) => {
-            for (let index = event.resultIndex; index < event.results.length; index += 1) {
-                const result = event.results[index]
-                const transcript = result?.[0]?.transcript.trim()
-                if (result?.isFinal && transcript) onTranscriptRef.current(transcript)
-            }
-        }
-        recognition.onerror = (event) => {
-            if (event.error !== 'aborted') setError(getSpeechError(event.error))
-            setListening(false)
-        }
-        recognition.onend = () => {
-            recognitionRef.current = null
-            setListening(false)
         }
 
         try {
             setError('')
-            recognitionRef.current = recognition
-            recognition.start()
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+            if (!mountedRef.current) {
+                stream.getTracks().forEach((track) => track.stop())
+                return
+            }
+
+            streamRef.current = stream
+            const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+                .find((type) => MediaRecorder.isTypeSupported(type))
+            const recorder = mimeType
+                ? new MediaRecorder(stream, { mimeType })
+                : new MediaRecorder(stream)
+            chunksRef.current = []
+            recorderRef.current = recorder
+            recorder.ondataavailable = (event) => {
+                if (event.data.size) chunksRef.current.push(event.data)
+            }
+            recorder.onerror = () => {
+                setError('Microphone recording failed. Check microphone permissions and try again.')
+                setListening(false)
+                setTranscribing(false)
+            }
+            recorder.onstop = async () => {
+                stream.getTracks().forEach((track) => track.stop())
+                streamRef.current = null
+                recorderRef.current = null
+                if (mountedRef.current) {
+                    setListening(false)
+                    setTranscribing(true)
+                }
+
+                const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+                chunksRef.current = []
+                if (!blob.size) {
+                    if (mountedRef.current) {
+                        setError('No audio was recorded. Try speaking a little longer.')
+                        setTranscribing(false)
+                    }
+                    return
+                }
+
+                const extension = blob.type.includes('mp4') ? 'mp4' : 'webm'
+                const formData = new FormData()
+                formData.append('audio', blob, `voice-input.${extension}`)
+                try {
+                    const result = await services.createformRequest<TranscriptionResponse, FormData>(
+                        Routes.AI_TRANSCRIBE,
+                        formData
+                    )
+                    const language = normalizeLanguageTag(result.language)
+                    if (mountedRef.current) {
+                        if (!result.text.trim()) setError('No speech could be transcribed from this recording.')
+                        else callbacksRef.current.onTranscript(result.text.trim(), language)
+                        if (language) callbacksRef.current.onLanguageDetected?.(language)
+                    }
+                } catch (requestError) {
+                    if (mountedRef.current) setError(getTranscriptionError(requestError))
+                } finally {
+                    if (mountedRef.current) setTranscribing(false)
+                }
+            }
+
+            recorder.start()
             setListening(true)
-        } catch {
-            recognitionRef.current = null
+        } catch (recordingError) {
+            streamRef.current?.getTracks().forEach((track) => track.stop())
+            streamRef.current = null
             setListening(false)
-            setError('Could not start voice input. Check microphone permissions and try again.')
+            setTranscribing(false)
+            setError(recordingError instanceof DOMException && recordingError.name === 'NotAllowedError'
+                ? 'Microphone access was denied. Allow microphone access and try again.'
+                : 'Could not start voice recording. Check microphone permissions and try again.')
         }
     }
 
-    return { error, listening, supported, toggle }
+    return { error, listening, supported, transcribing, toggle }
 }
 
 export default useSpeechToText

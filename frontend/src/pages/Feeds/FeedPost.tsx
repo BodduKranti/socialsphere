@@ -25,6 +25,7 @@ type PostFormValues = {
 
 interface CreatePostResponse {
     post: FeedPostData
+    reviewId?: string
 }
 
 const getFutureIstDateTime = (dateTime: string) => {
@@ -176,7 +177,9 @@ const FeedPost = () => {
                 reset()
                 setScheduleEnabled(false)
                 setScheduledAt('')
-                setSubmitMessage(response?.post?.status === 'scheduled'
+                setSubmitMessage(response?.reviewId
+                    ? 'Post held for moderator review; it has not been published.'
+                    : response?.post?.status === 'scheduled'
                     ? 'Post scheduled in IST.'
                     : 'Post published.')
                 setLoading(false)
@@ -259,15 +262,15 @@ const FeedPost = () => {
                     <div className="flex flex-wrap gap-4">
                         <button
                             type="button"
-                            aria-label={voiceInput.listening ? 'Stop voice input' : 'Start voice input'}
+                            aria-label={voiceInput.transcribing ? 'Transcribing voice input' : voiceInput.listening ? 'Stop voice input' : 'Start voice input'}
                             aria-pressed={voiceInput.listening}
                             title={voiceInput.supported ? 'Speak to add text' : 'Voice input is not supported by this browser'}
-                            disabled={!voiceInput.supported}
+                            disabled={!voiceInput.supported || voiceInput.transcribing}
                             onClick={voiceInput.toggle}
                             className={`flex items-center gap-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${voiceInput.listening ? 'text-rose-600' : 'text-slate-500 hover:text-violet-600'}`}
                         >
                             {voiceInput.listening ? <MicOff size={18} /> : <Mic size={18} />}
-                            {voiceInput.listening ? 'Stop voice' : 'Voice'}
+                            {voiceInput.transcribing ? 'Transcribing...' : voiceInput.listening ? 'Stop voice' : 'Voice'}
                         </button>
                         <button
                             type="button"

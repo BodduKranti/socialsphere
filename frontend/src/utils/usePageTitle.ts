@@ -8,6 +8,7 @@ const pageTitles: Record<string, string> = {
     "/profile": "Socialsphare-Profile",
     "/settings": "Socialsphare-Settings",
     "/notifications": "Socialsphare-Notifications",
+    "/moderation": "Socialsphare-Moderation",
     "/login": "Socialsphare-Login",
     "/register": "Socialsphare-Register",
     "/forgot-password": "Socialsphare-Forgot-password",

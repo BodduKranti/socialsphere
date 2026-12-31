@@ -131,6 +131,7 @@ const PostCard = ({ post, currentUserId, delpostFun, isDeleting }: {
     const [showComments, setShowComments] = useState(false)
     const [commentText, setCommentText] = useState('')
     const [interactionError, setInteractionError] = useState('')
+    const [interactionNotice, setInteractionNotice] = useState('')
     const likeMutation = useTogglePostLike()
     const commentMutation = useCreatePostComment()
 
@@ -146,10 +147,14 @@ const PostCard = ({ post, currentUserId, delpostFun, isDeleting }: {
         if (!text || commentMutation.isPending) return
 
         setInteractionError('')
+        setInteractionNotice('')
         commentMutation.mutate(
             { postId: post._id, text },
             {
-                onSuccess: () => setCommentText(''),
+                onSuccess: (response: { reviewId?: string }) => {
+                    setCommentText('')
+                    if (response.reviewId) setInteractionNotice('Comment held for moderator review; it has not been published.')
+                },
                 onError: (error) => setInteractionError(getInteractionError(error))
             }
         )
@@ -212,6 +217,9 @@ const PostCard = ({ post, currentUserId, delpostFun, isDeleting }: {
             </div>
             {interactionError && (
                 <p role="alert" className="mt-3 text-xs text-rose-400">{interactionError}</p>
+            )}
+            {interactionNotice && (
+                <p role="status" className="mt-3 text-xs text-amber-700">{interactionNotice}</p>
             )}
             {showComments && (
                 <section className="mt-4 space-y-4 rounded-2xl border border-slate-100 p-4 sm:p-5">

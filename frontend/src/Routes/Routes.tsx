@@ -11,6 +11,7 @@ import AiStudio from "../pages/Ai-Studio/AiStudio";
 import Profile from "../pages/Profile/Profile";
 import Settings from "../pages/Settings/Settings";
 import Notifications from "../pages/Notifications/Notifications";
+import ModerationQueue from "../pages/Moderation/ModerationQueue";
 
 export const pageRoutes = createBrowserRouter([
     {
@@ -60,6 +61,10 @@ export const pageRoutes = createBrowserRouter([
             {
                 path: '/notifications',
                 element: <Notifications />
+            },
+            {
+                path: '/moderation',
+                element: <ModerationQueue />
             }
         ]
     }

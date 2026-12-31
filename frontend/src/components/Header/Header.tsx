@@ -13,6 +13,7 @@ const pageTitles: Record<string, string> = {
     "/profile": "Profile",
     "/settings": "Settings",
     "/notifications": "Notifications",
+    "/moderation": "Moderation review",
 }
 
 const Header = () => {

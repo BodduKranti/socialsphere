@@ -49,6 +49,8 @@ interface PostsResponse {
 
 interface CreatePostResponse {
     post: FeedPost
+    message?: string
+    reviewId?: string
 }
 
 export const useCreatePost = () => {
@@ -145,9 +147,9 @@ export const useTogglePostLike = () => {
 
 export const useCreatePostComment = () => {
     const queryClient = useQueryClient()
-    return useMutation({
+    return useMutation<{ reviewId?: string }, Error, { postId: string; text: string }>({
         mutationKey: ['create-post-comment'],
-        mutationFn: ({ postId, text }: { postId: string; text: string }) => services.createRequest(
+        mutationFn: ({ postId, text }) => services.createRequest<{ reviewId?: string }>(
             `${Routes.GET_POST_BY_ID}${postId}/comments`,
             { text }
         ),

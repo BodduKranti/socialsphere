@@ -17,6 +17,9 @@ export enum Routes {
     //CHAT
     CHAT_CONVERSATIONS = "/chat/conversations",
     CHAT_AI_ASSIST = "/ai/chat-assist",
+    AI_TRANSCRIBE = "/ai/transcribe",
+    AI_VOICE_ASSISTANT = "/ai/voice-assistant",
+    MODERATION_REVIEWS = "/moderation/reviews",
     CONNECTIONS = "/connections",
 
     //AI

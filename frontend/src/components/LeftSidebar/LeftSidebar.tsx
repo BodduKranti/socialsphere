@@ -1,5 +1,5 @@
 import LogoutBtn from '../Fields/LogoutBtn';
-import { Bell, Compass, Home, MessageCircle, Settings, Sparkles, UserRound, X, type LucideIcon } from 'lucide-react';
+import { Bell, Compass, Home, MessageCircle, Settings, ShieldAlert, Sparkles, UserRound, X, type LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { AuthUser } from '../../utils/AuthContext';
 
@@ -64,6 +64,13 @@ const navigation: pageNav[] = [
 
 const LeftSidebar = ({ isOpen, onClose }: LeftSidebarProps) => {
     const { user } = AuthUser()
+    const moderationAdmins = (import.meta.env.VITE_MODERATION_ADMIN_EMAILS || '')
+        .split(',')
+        .map((email: string) => email.trim().toLowerCase())
+    const isModerator = moderationAdmins.includes(user?.email?.toLowerCase() || '')
+    const navigationItems = isModerator
+        ? [...navigation, { icon: ShieldAlert, href: '/moderation', label: 'Moderation', badge: 'REVIEW' }]
+        : navigation
     return (
         <>
             {/* BACKDROP — mobile/tablet only, fades in behind the drawer */}
@@ -105,7 +112,7 @@ const LeftSidebar = ({ isOpen, onClose }: LeftSidebarProps) => {
                 </p>
 
                 <nav className="space-y-2">
-                    {navigation.map((item) => {
+                    {navigationItems.map((item) => {
                         const Icon = item.icon;
 
                         return (

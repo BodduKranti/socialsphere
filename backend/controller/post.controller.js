@@ -1,22 +1,60 @@
 import Post from "../model/post.model.js";
 import * as cloudinaryservice from "../utils/Cloudinary.js";
+import ModerationReview from "../model/moderationReview.model.js";
+import { AIRequestError } from "../utils/AIProvider.js";
+import { moderateText } from "../utils/contentModeration.js";
+
+const sendPostError = (res, error, fallback) => {
+    if (error instanceof AIRequestError) {
+        return res.status(error.status).json({ message: error.message })
+    }
+    console.error(fallback, error)
+    return res.status(500).json({ success: false, message: fallback })
+}
 
 
 
 export const createPost = async (req, res) => {
     try {
-        const { text } = req.body
-
-        console.log('Request body:', req.body)
-        console.log('Uploaded files:', req.files)
+        const text = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
 
         const files = req.files || []
+        let reuseMediaIds = []
+        if (typeof req.body?.reuseMediaIds === 'string') {
+            try {
+                reuseMediaIds = JSON.parse(req.body.reuseMediaIds)
+            } catch {
+                return res.status(400).json({ message: 'Selected existing media is invalid.' })
+            }
+        }
+        if (!Array.isArray(reuseMediaIds) ||
+            reuseMediaIds.length > 10 ||
+            reuseMediaIds.some((id) => typeof id !== 'string' || !id.trim()) ||
+            new Set(reuseMediaIds).size !== reuseMediaIds.length ||
+            files.length + reuseMediaIds.length > 10) {
+            return res.status(400).json({ message: 'Choose up to 10 valid media items.' })
+        }
 
-        if (!text?.trim() && files.length === 0) {
+        if (!text && files.length === 0 && reuseMediaIds.length === 0) {
             return res.status(400).json({
                 success: false,
                 message: 'Post needs text or at least one photo/video.'
             })
+        }
+
+        let sourceMedia = []
+        if (reuseMediaIds.length) {
+            const ownedPosts = await Post.find({
+                author: req.user._id,
+                'media.public_id': { $in: reuseMediaIds }
+            }).select('media').lean()
+            const ownedMediaById = new Map(
+                ownedPosts.flatMap((post) => post.media.map((item) => [item.public_id, item]))
+            )
+            if (reuseMediaIds.some((id) => !ownedMediaById.has(id))) {
+                return res.status(403).json({ message: 'You can only reuse media from your own posts.' })
+            }
+            sourceMedia = reuseMediaIds.map((id) => ownedMediaById.get(id))
         }
 
         let scheduledAt = null
@@ -27,38 +65,87 @@ export const createPost = async (req, res) => {
             }
         }
 
-        const media = files.length
-            ? await cloudinaryservice.uploadMultipleToCloudinary(files)
-            : []
-
-        const post = await Post.create({
-            author: req.user._id,
-            text,
-            media,
-            scheduledAt,
-            status: scheduledAt ? 'scheduled' : 'published'
-        })
-        await post.populate('author', 'name username avatar')
-
-        if (post.status === 'published') {
-            req.app.get('io')
-                .to('authenticated')
-                .emit('post:created', post.toObject())
+        const moderation = await moderateText(text, 'post')
+        if (moderation.decision === 'remove') {
+            return res.status(422).json({
+                success: false,
+                message: 'This post was blocked because it appears to contain severe abusive or unsafe content.'
+            })
         }
 
-        return res.status(201).json({
-            success: true,
-            message: post.status === 'scheduled' ? 'Post scheduled successfully.' : 'Successfully posted',
-            post
-        })
+        const media = []
+        try {
+            if (files.length) {
+                media.push(...await cloudinaryservice.uploadMultipleToCloudinary(files))
+            }
+            if (sourceMedia.length) {
+                media.push(...await cloudinaryservice.duplicateCloudinaryMedia(sourceMedia))
+            }
+        } catch (error) {
+            if (media.length) {
+                try {
+                    await cloudinaryservice.deleteMultipleFromCloudinary(media)
+                } catch (cleanupError) {
+                    console.error('Could not clean up media after a failed upload or copy:', cleanupError)
+                }
+            }
+            throw error
+        }
+
+        let contentSaved = false
+        try {
+            if (moderation.decision === 'review') {
+                const review = await ModerationReview.create({
+                    contentType: 'post',
+                    author: req.user._id,
+                    text,
+                    media,
+                    scheduledAt,
+                    reason: moderation.reason,
+                    confidence: moderation.confidence
+                })
+                contentSaved = true
+                return res.status(202).json({
+                    success: true,
+                    message: 'This post is being held for moderator review and has not been published.',
+                    reviewId: review._id
+                })
+            }
+
+            const post = await Post.create({
+                author: req.user._id,
+                text,
+                media,
+                scheduledAt,
+                status: scheduledAt ? 'scheduled' : 'published'
+            })
+            contentSaved = true
+            await post.populate('author', 'name username avatar')
+
+            if (post.status === 'published') {
+                req.app.get('io')
+                    .to('authenticated')
+                    .emit('post:created', post.toObject())
+            }
+
+            return res.status(201).json({
+                success: true,
+                message: post.status === 'scheduled' ? 'Post scheduled successfully.' : 'Successfully posted',
+                post
+            })
+        } catch (error) {
+            if (media.length && !contentSaved) {
+                try {
+                    await cloudinaryservice.deleteMultipleFromCloudinary(media)
+                } catch (cleanupError) {
+                    console.error('Could not clean up media after a failed post save:', cleanupError)
+                }
+            }
+            throw error
+        }
 
     } catch (error) {
-        console.error('Create post error:', error)
-
-        return res.status(500).json({
-            success: false,
-            message: error.message
-        })
+        return sendPostError(res, error, 'Create post failed.')
     }
 }
 
@@ -225,13 +312,34 @@ export const toggleLike = async (req, res) => {
 
 export const addComment = async (req, res) => {
     try {
-        const { text } = req.body;
-        if (!text?.trim()) {
+        const text = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
+        if (!text) {
             return res.status(400).json({ message: 'Comment text is required' });
         }
 
         const post = await Post.findById(req.params.id);
         if (!post) return res.status(404).json({ message: 'Post not found' });
+
+        const moderation = await moderateText(text, 'comment')
+        if (moderation.decision === 'remove') {
+            return res.status(422).json({
+                message: 'This comment was blocked because it appears to contain severe abusive or unsafe content.'
+            })
+        }
+        if (moderation.decision === 'review') {
+            const review = await ModerationReview.create({
+                contentType: 'comment',
+                author: req.user._id,
+                post: post._id,
+                text,
+                reason: moderation.reason,
+                confidence: moderation.confidence
+            })
+            return res.status(202).json({
+                message: 'This comment is being held for moderator review and has not been published.',
+                reviewId: review._id
+            })
+        }
 
         post.comments.push({ author: req.user._id, text });
         await post.save();
@@ -247,7 +355,7 @@ export const addComment = async (req, res) => {
 
         return res.status(201).json({ comment });
     } catch (err) {
-        return res.status(500).json({ message: 'Failed to add comment', error: err.message });
+        return sendPostError(res, err, 'Failed to add comment.')
     }
 };
 
