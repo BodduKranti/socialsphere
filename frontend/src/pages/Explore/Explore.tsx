@@ -90,7 +90,7 @@ const Explore = () => {
                 <div role="alert" className="rounded-2xl border border-slate-100 bg-white p-8 text-center text-sm text-rose-400">Could not load people. Please try again.</div>
             ) : response?.users.length ? (
                 <>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-5">
                         {response.users.map((person) => {
                             const connection = connectionByUser.get(person._id)
                             const isIncoming = connection?.status === 'pending' && connection.direction === 'incoming'
@@ -118,22 +118,24 @@ const Explore = () => {
                                     <p className="mt-2 line-clamp-2 text-sm leading-5 text-slate-500">
                                         {person.bio || 'No bio added yet.'}
                                     </p>
-                                    <div className="mt-3 flex flex-wrap gap-2">
+                                    <div className="mt-3 flex justify-center gap-2">
                                         <button
                                             type="button"
                                             disabled={followUser.isPending}
                                             onClick={() => follow(person._id)}
-                                            className="inline-flex items-center gap-2 rounded-lg border border-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-60"
+                                            className="inline-flex w-1/2 min-w-0 max-w-[140px] items-center justify-center gap-1.5 rounded-lg border border-slate-100 px-2 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-60"
                                         >
-                                            <Users size={14} /> {person.isFollowing ? 'Following' : 'Follow'}
+                                            <Users size={14} className="shrink-0" />
+                                            <span className="truncate">{person.isFollowing ? 'Following' : 'Follow'}</span>
                                         </button>
                                         <button
                                             type="button"
                                             disabled={connectionsLoading || connectionsError || Boolean(connection && !isIncoming) || sendConnectionRequest.isPending || respondToConnectionRequest.isPending}
                                             onClick={() => isIncoming ? respond(connection._id) : connect(person._id)}
-                                            className="inline-flex items-center gap-2 rounded-lg bg-violet-500 px-2.5 py-1.5 text-xs font-semibold text-white disabled:cursor-default disabled:opacity-60"
+                                            className="inline-flex w-1/2 min-w-0 max-w-[140px] items-center justify-center gap-1.5 rounded-lg bg-violet-500 px-2 py-1.5 text-xs font-semibold text-white disabled:cursor-default disabled:opacity-60"
                                         >
-                                            <UserRoundPlus size={14} /> {connectionLabel}
+                                            <UserRoundPlus size={14} className="shrink-0" />
+                                            <span className="truncate">{connectionLabel}</span>
                                         </button>
                                     </div>
                                 </article>

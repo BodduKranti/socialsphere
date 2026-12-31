@@ -196,10 +196,10 @@ const Chat = () => {
     const fileInputRef = useRef<HTMLInputElement>(null)
     const messagesContainerRef = useRef<HTMLDivElement>(null)
     const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-    const partnerTypingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const typingTimeoutsRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
     const typingConversationRef = useRef<string | null>(null)
     const draftRef = useRef('')
-    const [partnerTyping, setPartnerTyping] = useState(false)
+    const [typingConversations, setTypingConversations] = useState<Record<string, string>>({})
 
     const openConversation = useOpenConversation()
     const sendMessage = useSendChatMessage()
@@ -209,6 +209,7 @@ const Chat = () => {
     const activeConversationId = conversationId === null
         ? selectedConversation?._id ?? null
         : conversationId || null
+    const partnerTyping = Boolean(activeConversationId && typingConversations[activeConversationId])
     const activeChatPartner = activePartner ?? selectedConversation?.partner ?? null
     const messagesQuery = useGetChatMessages(activeConversationId)
     const messages = messagesQuery.data?.messages ?? []
@@ -221,36 +222,55 @@ const Chat = () => {
     }, [messages.length, conversationId, partnerTyping])
 
     useEffect(() => {
-        if (!socket || !activeConversationId) return
-
+        if (!socket) return
+        const typingTimeouts = typingTimeoutsRef.current
         const handleTyping = (payload: {
             conversationId: string
             userId: string
             isTyping: boolean
         }) => {
-            if (payload.conversationId === activeConversationId && payload.userId !== currentUserId) {
-                setPartnerTyping(payload.isTyping)
-                if (partnerTypingTimeoutRef.current) clearTimeout(partnerTypingTimeoutRef.current)
-                if (payload.isTyping) {
-                    partnerTypingTimeoutRef.current = setTimeout(() => {
-                        setPartnerTyping(false)
-                        partnerTypingTimeoutRef.current = null
-                    }, 3000)
-                }
+            if (payload.userId === currentUserId) return
+
+            const existingTimeout = typingTimeouts.get(payload.conversationId)
+            if (existingTimeout) clearTimeout(existingTimeout)
+            if (payload.isTyping) {
+                setTypingConversations((current) => ({ ...current, [payload.conversationId]: payload.userId }))
+                const timeout = setTimeout(() => {
+                    setTypingConversations((current) => {
+                        if (current[payload.conversationId] !== payload.userId) return current
+                        const next = { ...current }
+                        delete next[payload.conversationId]
+                        return next
+                    })
+                    typingTimeouts.delete(payload.conversationId)
+                }, 3000)
+                typingTimeouts.set(payload.conversationId, timeout)
+            } else {
+                typingTimeouts.delete(payload.conversationId)
+                setTypingConversations((current) => {
+                    if (current[payload.conversationId] !== payload.userId) return current
+                    const next = { ...current }
+                    delete next[payload.conversationId]
+                    return next
+                })
             }
         }
 
         socket.on('chat:typing', handleTyping)
         return () => {
             socket.off('chat:typing', handleTyping)
-            if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
-            if (partnerTypingTimeoutRef.current) clearTimeout(partnerTypingTimeoutRef.current)
-            if (typingConversationRef.current === activeConversationId) {
-                socket.emit('chat:typing', { conversationId: activeConversationId, isTyping: false })
-                typingConversationRef.current = null
-            }
+            typingTimeouts.forEach((timeout) => clearTimeout(timeout))
+            typingTimeouts.clear()
         }
-    }, [activeConversationId, currentUserId, socket])
+    }, [currentUserId, socket])
+
+    useEffect(() => () => {
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+        if (typingConversationRef.current === activeConversationId && activeConversationId) {
+            socket?.emit('chat:typing', { conversationId: activeConversationId, isTyping: false })
+            typingConversationRef.current = null
+        }
+    }, [activeConversationId, socket])
 
     const handleDraftChange = (value: string) => {
         draftRef.current = value
@@ -309,7 +329,6 @@ const Chat = () => {
         setChatError('')
         setConversationId(id)
         setActivePartner(partner)
-        setPartnerTyping(false)
         setMobileChatOpen(true)
         setFiles([])
         draftRef.current = ''
@@ -320,7 +339,6 @@ const Chat = () => {
         setChatError('')
         setConversationId('')
         setActivePartner(partner)
-        setPartnerTyping(false)
         setMobileChatOpen(true)
         setFiles([])
         draftRef.current = ''
@@ -429,8 +447,10 @@ const Chat = () => {
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-sm font-semibold text-slate-900">{conversation.partner.name}</p>
-                                        <p className="truncate text-xs text-slate-500">
-                                            {conversation.lastMessage?.text || (conversation.lastMessage?.attachments.length ? 'Attachment' : 'Start a conversation')}
+                                        <p className={`truncate text-xs ${typingConversations[conversation._id] ? 'font-medium text-violet-600' : 'text-slate-500'}`}>
+                                            {typingConversations[conversation._id]
+                                                ? 'Typing…'
+                                                : conversation.lastMessage?.text || (conversation.lastMessage?.attachments.length ? 'Attachment' : 'Start a conversation')}
                                         </p>
                                     </div>
                                 </button>

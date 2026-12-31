@@ -60,9 +60,9 @@ const NotificationsBell = () => {
                 <section
                     role="dialog"
                     aria-label="Recent notifications"
-                    className="absolute right-0 top-full z-50 mt-3 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl"
+                    className="absolute right-0 top-full z-50 mt-3 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-violet-400/30 bg-white shadow-2xl"
                 >
-                    <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                    <header className="flex items-center justify-between border-b border-violet-400/25 px-4 py-3">
                         <div>
                             <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>
                             <p className="text-xs text-slate-500">
@@ -83,7 +83,7 @@ const NotificationsBell = () => {
                     ) : isError ? (
                         <p role="alert" className="px-4 py-6 text-center text-sm text-rose-400">Could not load notifications.</p>
                     ) : notifications.length ? (
-                        <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+                        <ul className="max-h-96 divide-y divide-violet-400/20 overflow-y-auto">
                             {notifications.map((notification) => {
                                 const Icon = notification.type === 'chat_message'
                                     ? MessageCircle
