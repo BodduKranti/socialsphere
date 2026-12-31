@@ -38,7 +38,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(helmet());
 app.use(cors(
     {
-        origin: process.env.CLIENT_URL,
+        origin: 'https://frontend-7k4q.vercel.app',
         methods: ['POST', 'GET', 'PUT', 'DELETE', 'PATCH'],
         allowedHeaders: ["Content-Type", "Authorization"],
         credentials: true
@@ -97,6 +97,9 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 8000
 
 //Routes
+app.get('/api', (req, res) => {
+    res.send('api is running')
+})
 app.use('/api/auth', authRoutes)
 app.use('/api/image-upload', imageRoute)
 app.use("/api/post", postRoutes)

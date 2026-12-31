@@ -95,7 +95,7 @@ export const sendConnectionRequest = async (req, res) => {
             connection = await Connection.findOneAndUpdate(
                 { _id: connection._id, status: 'declined' },
                 { $set: { requestedBy: requesterId, status: 'pending' } },
-                { new: true }
+                { returnDocument: 'after' }
             )
             if (!connection) {
                 return res.status(409).json({ message: 'This connection request was updated already.' })
@@ -157,7 +157,7 @@ const respondToRequest = async (req, res, status) => {
         const updated = await Connection.findOneAndUpdate(
             { _id: connection._id, status: 'pending' },
             { $set: { status } },
-            { new: true }
+            { returnDocument: 'after' }
         )
         if (!updated) {
             const latest = await Connection.findById(connection._id).select('status')

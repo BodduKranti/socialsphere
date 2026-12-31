@@ -7,7 +7,7 @@ export const publishDuePosts = async (io) => {
         const post = await Post.findOneAndUpdate(
             { status: 'scheduled', scheduledAt: { $lte: new Date() } },
             { $set: { status: 'published', createdAt: new Date() } },
-            { new: true, sort: { scheduledAt: 1 } }
+            { returnDocument: 'after', sort: { scheduledAt: 1 } }
         ).populate('author', 'name username avatar')
 
         if (!post) break

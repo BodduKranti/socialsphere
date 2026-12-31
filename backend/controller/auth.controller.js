@@ -250,7 +250,7 @@ export const UpdateUser = async (req, res) => {
         const user = await User.findByIdAndUpdate(
             req.user._id,
             { $set: updates },
-            { new: true, runValidators: true }
+            { returnDocument: 'after', runValidators: true }
         );
 
         if (!user) {
@@ -320,7 +320,7 @@ export const updateAvatar = async (req, res) => {
         const user = await User.findByIdAndUpdate(
             req.user._id,
             { $set: { avatar: result.url } },
-            { new: true, runValidators: true }
+            { returnDocument: 'after', runValidators: true }
         )
         if (!user) {
             return res.status(404).json({ success: false, message: 'User not found.' })
