@@ -4,9 +4,11 @@ import { Loader2 } from 'lucide-react'
 import LeftSidebar from '../LeftSidebar/LeftSidebar'
 import Header from '../Header/Header'
 import RightSidebar from '../RightSidebar/RightSidebar'
+import usePageTitle from '../../utils/usePageTitle'
 const PrivateRoute = () => {
     const { token, pageloading, isSidebarOpen, setSidebarOpen } = AuthUser()
     const location = useLocation()
+    usePageTitle(location.pathname)
     if (pageloading) {
         return (
             <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-950" role="status" aria-label="Loading SocialAI">
